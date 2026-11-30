@@ -1362,9 +1362,9 @@ class GiftStudioApp {
         </div>
 
         <div class="gs-field">
-          <div class="gs-batch-card-box__head">
+          <div class="gs-field__head">
             <label for="gs-active-card-note" class="gs-label">Card note for ${escapeHtml(activeName)}</label>
-            <span class="gs-char-count" data-gs-active-card-count>${renderedMsg.length} / ${this.maxCardLength}</span>
+            <span class="gs-meta" data-gs-active-card-count>${renderedMsg.length} / ${this.maxCardLength}</span>
           </div>
           <textarea
             id="gs-active-card-note"

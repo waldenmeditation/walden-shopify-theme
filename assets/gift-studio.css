@@ -370,7 +370,6 @@
   padding: 0.625rem 0.9375rem;
   background: transparent;
   border: none;
-  border-bottom: 1px solid var(--gs-hairline);
   text-align: left;
   font: inherit;
   color: var(--gs-ink);
@@ -378,8 +377,8 @@
   transition: background-color 140ms ease;
 }
 
-.gs-dropdown__item:last-child {
-  border-bottom: none;
+.gs-dropdown__item + .gs-dropdown__item {
+  border-top: 1px solid var(--gs-hairline);
 }
 
 .gs-dropdown__item[hidden] {
