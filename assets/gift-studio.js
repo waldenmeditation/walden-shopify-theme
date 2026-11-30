@@ -630,7 +630,12 @@ class GiftStudioApp {
     }
     if (event.origin !== expectedOrigin) return;
     const data = event.data;
-    if (!data || data.type !== 'WALDEN_GOOGLE_CONTACTS') return;
+    if (
+      !data ||
+      (data.type !== 'walden-google-contacts' && data.type !== 'WALDEN_GOOGLE_CONTACTS')
+    ) {
+      return;
+    }
 
     if (data.error) {
       this.showImportNotice(data.error, 'error');
@@ -868,15 +873,15 @@ class GiftStudioApp {
               ${variantsHtml}
               <button
                 type="button"
-                class="gs-btn ${isProductSelected ? 'gs-btn--primary' : 'gs-btn--secondary'} gs-product-card__action"
+                class="gs-btn ${isProductSelected ? 'gs-btn--selected' : 'gs-btn--secondary'} gs-product-card__action"
                 data-gs-pick-variant="${escapeHtml(activeVariant?.id || '')}"
                 ${activeVariant?.available ? '' : 'disabled'}
               >
                 ${
                   isProductSelected
                     ? isSameMode
-                      ? 'Selected for Everyone'
-                      : 'Default Gift Selected'
+                      ? '✓ Selected for Everyone'
+                      : '✓ Default Gift Selected'
                     : isSameMode
                       ? 'Select for Everyone'
                       : 'Set as Default Gift'
@@ -1494,33 +1499,47 @@ class GiftStudioApp {
         senderSignature: this.state.senderSignature.trim(),
         recipients: this.state.recipients.map((r) => {
           const entry = this.getVariantEntry(r.variantId);
+          const trimmedName = (r.name || '').trim();
+          const nameParts = trimmedName.split(/\s+/);
+          const firstName = nameParts[0] || '';
+          const lastName = nameParts.slice(1).join(' ');
+          const rawImage = entry.variant.image || entry.product.image || '';
+          const imageUrl = rawImage.startsWith('//') ? `https:${rawImage}` : rawImage;
+          const isDirect = r.mode === 'direct';
+
           return {
             clientId: r.clientId,
-            mode: r.mode,
-            name: (r.name || '').trim(),
-            email: (r.email || '').trim() || null,
-            phone: (r.phone || '').trim() || null,
-            productId: entry.product.id,
+            mode: isDirect ? 'DIRECT' : 'CLAIM_LINK',
+            name: trimmedName,
+            email: (r.email || '').trim(),
+            phone: (r.phone || '').trim(),
+            productId: String(entry.product.id),
             productHandle: entry.product.handle,
             productTitle: entry.product.title,
-            variantId: entry.variant.id,
+            variantId: String(entry.variant.id),
             variantTitle: entry.variant.title !== 'Default Title' ? entry.variant.title : null,
             unitPriceCents: entry.variant.priceCents,
-            imageUrl: entry.variant.image || entry.product.image || null,
-            allowVariantSwap: r.mode === 'claim_link' ? Boolean(r.allowVariantSwap) : false,
-            deliveryMethod: r.mode === 'claim_link' ? r.deliveryMethod || 'manual_share' : null,
+            imageUrl: imageUrl || null,
+            allowVariantSwap: !isDirect ? Boolean(r.allowVariantSwap) : false,
+            deliveryMethod: !isDirect
+              ? r.deliveryMethod === 'email_auto'
+                ? 'EMAIL_AUTO'
+                : 'MANUAL_SHARE'
+              : null,
             cardMessage: interpolateCardMessage(r.cardMessage || '', r.name || ''),
-            shippingAddress:
-              r.mode === 'direct'
-                ? {
-                    address1: r.address.address1.trim(),
-                    address2: (r.address.address2 || '').trim(),
-                    city: r.address.city.trim(),
-                    province: r.address.province.trim(),
-                    zip: r.address.zip.trim(),
-                    country: r.address.country || 'US',
-                  }
-                : null,
+            shippingAddress: isDirect
+              ? {
+                  firstName,
+                  lastName,
+                  address1: r.address.address1.trim(),
+                  address2: (r.address.address2 || '').trim(),
+                  city: r.address.city.trim(),
+                  province: r.address.province.trim(),
+                  zip: r.address.zip.trim(),
+                  country: r.address.country || 'US',
+                  phone: (r.phone || '').trim(),
+                }
+              : null,
           };
         }),
       };

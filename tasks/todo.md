@@ -6,5 +6,5 @@
 - [x] Build pure parsers, volume tier calculator, validation & unit tests (`assets/gift-studio-parsers.js`, `tests/gift-studio-parsers.test.mjs`)
 - [x] Build Walden Gift Studio storefront section, CSS & interactive JS (`sections/gift-studio.liquid`, `assets/gift-studio.css`, `assets/gift-studio.js`)
 - [x] Update `templates/page.gifting.json`, `templates/page.gift-guide.json`, and add `.shopifyignore`
-- [ ] Scaffold and build `~/Code/active/walden-gifts` companion service (Prisma schema, Shopify GraphQL order splitter, claim/tracker/admin APIs & UI, Google Contacts OAuth)
-- [ ] Run all tests, typecheck, build, and end-to-end interactive UI verification
+- [x] Scaffold and build `~/Code/active/walden-gifts` companion service (Prisma schema, Shopify GraphQL order splitter, claim/tracker/admin APIs & UI, Google Contacts OAuth)
+- [x] Run all tests, typecheck, build, and end-to-end interactive UI verification
