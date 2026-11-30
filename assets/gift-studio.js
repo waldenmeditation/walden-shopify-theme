@@ -982,16 +982,20 @@ class GiftStudioApp {
     if (this.state.recipients.length === 0) {
       this.els.recipients.innerHTML = `
         <div class="gs-empty">
-          <p class="gs-empty__title">No recipients added yet</p>
-          <p class="gs-empty__desc">Add friends one by one, import from Apple or Google Contacts, or buy 5–20 gift links above to share yourself.</p>
+          <p class="gs-empty__title">Who are you gifting?</p>
+          <p class="gs-empty__desc">Send a single gift to one friend, import from Apple or Google Contacts, or buy multiple gift links to share yourself.</p>
           <div class="gs-empty__actions">
-            <button type="button" class="gs-option-btn" data-gs-empty-add>Add First Friend</button>
+            <button type="button" class="gs-option-btn" data-gs-empty-add>Ship to 1 Friend</button>
+            <button type="button" class="gs-option-btn" data-gs-empty-one-link>Send 1 Gift Link</button>
             <button type="button" class="gs-option-btn" data-gs-empty-reserve>Buy 10 Gift Links (15% Off)</button>
           </div>
         </div>
       `;
       this.els.recipients.querySelector('[data-gs-empty-add]')?.addEventListener('click', () => {
         this.els.addFriendBtn?.click();
+      });
+      this.els.recipients.querySelector('[data-gs-empty-one-link]')?.addEventListener('click', () => {
+        this.reserveGiftLinks(1);
       });
       this.els.recipients.querySelector('[data-gs-empty-reserve]')?.addEventListener('click', () => {
         this.reserveGiftLinks(10);
