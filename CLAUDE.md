@@ -1,5 +1,10 @@
 # Walden Shopify Theme - Claude Memory
 
+## Design Language & Visual Standards
+Before building or restyling ANY storefront section, template, or companion UI, read:
+- `DESIGN-SYSTEM.md` — Walden's live design language (Geist Regular 400 typography, borderless `#EFEFEF` studio product tiles, underlined text tabs, flat `#000` buttons, editorial photography, complete asset inventory).
+- `tasks/lessons.md` — Standing visual and engineering lessons for this repo.
+
 ## Product Media Gallery Image Logic
 
 ### How variant images are controlled
