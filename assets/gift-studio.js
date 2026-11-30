@@ -198,6 +198,7 @@ class GiftStudioApp {
       customReserveInput: q('[data-gs-custom-reserve-input]'),
       customReserveBtn: q('[data-gs-custom-reserve-btn]'),
       addFriendBtn: q('[data-gs-add-friend]'),
+      importDropdown: q('[data-gs-import-dropdown]'),
       vcfBtn: q('[data-gs-import-vcf-btn]'),
       vcfInput: q('[data-gs-vcf-input]'),
       googleBtn: q('[data-gs-import-google-btn]'),
@@ -349,8 +350,29 @@ class GiftStudioApp {
       });
     });
 
+    // Close import dropdown on outside click or Escape
+    const closeImportDropdown = () => {
+      if (this.els.importDropdown) {
+        this.els.importDropdown.open = false;
+      }
+    };
+    document.addEventListener('click', (e) => {
+      if (this.els.importDropdown?.open && !this.els.importDropdown.contains(e.target)) {
+        closeImportDropdown();
+      }
+    });
+    this.els.importDropdown?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.els.importDropdown?.open) {
+        closeImportDropdown();
+        this.els.importDropdown.querySelector('summary')?.focus();
+      }
+    });
+
     // Apple Contacts (.vcf)
-    this.els.vcfBtn?.addEventListener('click', () => this.els.vcfInput?.click());
+    this.els.vcfBtn?.addEventListener('click', () => {
+      closeImportDropdown();
+      this.els.vcfInput?.click();
+    });
     this.els.vcfInput?.addEventListener('change', async (e) => {
       const files = [...(e.target.files || [])];
       if (files.length > 0) {
@@ -383,6 +405,7 @@ class GiftStudioApp {
 
     // Android Contact Picker API
     this.els.androidBtn?.addEventListener('click', async () => {
+      closeImportDropdown();
       try {
         const props = ['name', 'email', 'tel', 'address'];
         const picked = await navigator.contacts.select(props, { multiple: true });
@@ -414,11 +437,15 @@ class GiftStudioApp {
     });
 
     // Google Contacts OAuth popup
-    this.els.googleBtn?.addEventListener('click', () => this.openGoogleContactsPopup());
+    this.els.googleBtn?.addEventListener('click', () => {
+      closeImportDropdown();
+      this.openGoogleContactsPopup();
+    });
     window.addEventListener('message', (e) => this.handleGoogleContactsMessage(e));
 
     // CSV Dialog
     this.els.csvBtn?.addEventListener('click', () => {
+      closeImportDropdown();
       if (this.els.csvTextarea) this.els.csvTextarea.value = '';
       this.updateCsvPreview();
       this.els.csvDialog?.showModal();
@@ -1317,12 +1344,16 @@ class GiftStudioApp {
 
     const activeName = active.name?.trim() || (active.mode === 'claim_link' ? `Gift Link #${activeIdx + 1}` : `Friend #${activeIdx + 1}`);
     const renderedMsg = interpolateCardMessage(active.cardMessage || '', active.name || '');
+    const logoUrl = typeof this.config.logoUrl === 'string' ? this.config.logoUrl.trim() : '';
+    const brandHtml = logoUrl
+      ? `<img src="${escapeHtml(logoUrl)}" alt="Walden" class="gs-card-preview__logo">`
+      : `<span class="gs-card-preview__brand">WALDEN</span>`;
 
     this.els.cardStudio.innerHTML = `
       <div class="gs-card-tabs" role="tablist" aria-label="Select recipient card">${tabsHtml}</div>
       <div class="gs-card-editor">
         <div class="gs-card-preview" aria-label="Printed gift card preview" data-gs-card-preview>
-          <span class="gs-card-preview__brand">WALDEN</span>
+          ${brandHtml}
           <p class="gs-card-preview__to" data-gs-preview-to>To ${escapeHtml(active.name?.trim() || 'Friend')},</p>
           <p class="gs-card-preview__body ${renderedMsg ? '' : 'gs-card-preview__body--empty'}" data-gs-preview-body>${
             renderedMsg ? escapeHtml(renderedMsg) : 'Your personal note will be printed here.'

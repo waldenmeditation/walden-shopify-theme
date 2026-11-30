@@ -114,7 +114,32 @@
             <h2 id="gs-friends-heading-{{ section.id }}" class="gs-section__title">Recipients</h2>
             <div class="gs-import-links" role="toolbar" aria-label="Add or import friends">
               <button type="button" class="gs-link-btn" data-gs-add-friend>+ Add Friend</button>
-              <button type="button" class="gs-link-btn" data-gs-import-vcf-btn>Import Apple Contacts (.vcf)…</button>
+              <details class="gs-dropdown" data-gs-import-dropdown>
+                <summary class="gs-option-btn gs-dropdown__trigger">
+                  <span>Import Contacts</span>
+                  <svg class="gs-dropdown__chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+                    <path d="M2.5 4.25L6 7.75L9.5 4.25" stroke="currentColor" stroke-width="1.25" stroke-linecap="square"/>
+                  </svg>
+                </summary>
+                <div class="gs-dropdown__menu" role="menu" aria-label="Contact import options">
+                  <button type="button" class="gs-dropdown__item" role="menuitem" data-gs-import-vcf-btn>
+                    <span class="gs-dropdown__item-label">Apple Contacts (.vcf)</span>
+                    <span class="gs-dropdown__item-hint">Export vCard from iPhone or Mac</span>
+                  </button>
+                  <button type="button" class="gs-dropdown__item" role="menuitem" data-gs-import-google-btn>
+                    <span class="gs-dropdown__item-label">Google Contacts</span>
+                    <span class="gs-dropdown__item-hint">Select friends directly from Google</span>
+                  </button>
+                  <button type="button" class="gs-dropdown__item" role="menuitem" data-gs-import-csv-btn>
+                    <span class="gs-dropdown__item-label">Paste List or Upload CSV</span>
+                    <span class="gs-dropdown__item-hint">Names, emails, or spreadsheet rows</span>
+                  </button>
+                  <button type="button" class="gs-dropdown__item" role="menuitem" data-gs-import-android-btn hidden>
+                    <span class="gs-dropdown__item-label">Phone Contacts</span>
+                    <span class="gs-dropdown__item-hint">Pick directly from your device</span>
+                  </button>
+                </div>
+              </details>
               <input
                 type="file"
                 accept=".vcf,text/vcard,text/x-vcard"
@@ -122,9 +147,6 @@
                 class="visually-hidden"
                 data-gs-vcf-input
               >
-              <button type="button" class="gs-link-btn" data-gs-import-google-btn>Google Contacts…</button>
-              <button type="button" class="gs-link-btn" data-gs-import-csv-btn>Paste / CSV…</button>
-              <button type="button" class="gs-link-btn" data-gs-import-android-btn hidden>Phone Contacts…</button>
             </div>
           </div>
 
@@ -370,6 +392,7 @@
   <script type="application/json" data-gift-studio-config>
     {
       "apiBaseUrl": {{ section.settings.api_base_url | default: 'https://gifts.walden.us' | json }},
+      "logoUrl": {% if settings.logo != blank %}{{ settings.logo | image_url: width: 240 | json }}{% else %}""{% endif %},
       "freeShippingCode": {{ section.settings.free_shipping_discount_code | default: '' | json }},
       "hideSoldOutVariants": {{ section.settings.hide_sold_out_variants | default: true | json }},
       "maxCardLength": {{ max_card_length | json }},
