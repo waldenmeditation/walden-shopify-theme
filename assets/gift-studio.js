@@ -185,6 +185,7 @@ class GiftStudioApp {
     const q = (sel) => this.root.querySelector(sel);
     this.els = {
       modeBtns: [...this.root.querySelectorAll('[data-gs-mode]')],
+      applyGiftAllBtn: q('[data-gs-apply-gift-all]'),
       clearDraftBtn: q('[data-gs-clear-draft]'),
       tierNodes: [...this.root.querySelectorAll('[data-tier-min]')],
       undoBar: q('[data-gs-undo-bar]'),
@@ -256,6 +257,41 @@ class GiftStudioApp {
         this.saveDraft();
         this.renderAll();
       });
+    });
+
+    // Apply currently selected catalog gift to all recipients
+    this.els.applyGiftAllBtn?.addEventListener('click', () => {
+      if (!this.state.selectedVariantId || this.state.recipients.length === 0) return;
+      const prevVariants = this.state.recipients.map((r) => ({
+        clientId: r.clientId,
+        variantId: r.variantId,
+        allowVariantSwap: r.allowVariantSwap,
+      }));
+      this.state.recipients.forEach((r) => {
+        r.variantId = this.state.selectedVariantId;
+        r.allowVariantSwap = this.hasMultipleSamePriceVariants(r.variantId);
+      });
+      this.saveDraft();
+      this.renderCatalog();
+      this.renderRecipients();
+      this.renderSummary();
+      const entry = this.getVariantEntry(this.state.selectedVariantId);
+      this.showUndo(
+        `Updated all ${this.state.recipients.length} recipients to ${entry?.product.title || 'selected gift'}.`,
+        () => {
+          prevVariants.forEach((p) => {
+            const target = this.state.recipients.find((r) => r.clientId === p.clientId);
+            if (target) {
+              target.variantId = p.variantId;
+              target.allowVariantSwap = p.allowVariantSwap;
+            }
+          });
+          this.saveDraft();
+          this.renderCatalog();
+          this.renderRecipients();
+          this.renderSummary();
+        }
+      );
     });
 
     // Clear draft (undoable)
@@ -467,7 +503,7 @@ class GiftStudioApp {
 
     this.els.applyAllCardsBtn?.addEventListener('click', () => {
       if (this.state.recipients.length === 0) {
-        this.showImportNotice('Add friends or reserve gift links first before applying a card message.', 'error');
+        this.showImportNotice('Add friends or gift links first before applying a card message.', 'error');
         return;
       }
       const prevCards = this.state.recipients.map((r) => ({
@@ -520,7 +556,7 @@ class GiftStudioApp {
     this.renderCards();
     this.renderSummary();
     this.showImportNotice(
-      `Reserved ${count} gift ${count === 1 ? 'link' : 'links'}. You can name friends and write personal cards now, or right after checkout in your Gift Tracker.`,
+      `Added ${count} gift ${count === 1 ? 'link' : 'links'}. Name friends and write cards now, or personalize each link right after checkout.`,
       'success'
     );
     if (startNum === 0) {
@@ -797,15 +833,24 @@ class GiftStudioApp {
 
   renderCatalog() {
     if (!this.els.catalogGrid) return;
-    const isSameMode = this.state.mode === 'same';
 
     if (this.els.catalogTitle) {
-      this.els.catalogTitle.textContent = isSameMode ? 'Select a Gift' : 'Curated Gift Catalog';
+      this.els.catalogTitle.textContent = 'Select a Gift';
     }
     if (this.els.catalogDesc) {
-      this.els.catalogDesc.textContent = isSameMode
-        ? 'Each gift is individually boxed for its recipient. Choose a piece and finish below.'
-        : 'Choose a default piece here, then customize each friend’s gift below.';
+      this.els.catalogDesc.textContent =
+        'Each gift is individually boxed for its recipient. Pick a default piece below — you can still choose a different gift for any friend in your list.';
+    }
+
+    if (this.els.applyGiftAllBtn) {
+      const hasDifferent =
+        this.state.recipients.length > 0 &&
+        this.state.recipients.some((r) => String(r.variantId) !== String(this.state.selectedVariantId));
+      this.els.applyGiftAllBtn.hidden = !hasDifferent;
+      if (hasDifferent) {
+        const entry = this.getVariantEntry(this.state.selectedVariantId);
+        this.els.applyGiftAllBtn.textContent = `Apply ${entry?.product.title || 'Selected Gift'} to All (${this.state.recipients.length})`;
+      }
     }
 
     if (this.products.length === 0) {
@@ -855,7 +900,7 @@ class GiftStudioApp {
           : '';
 
         const statusTag = isProductSelected
-          ? `<span class="gs-product-tile__tag"><span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span>${isSameMode ? 'Selected' : 'Default'}</span>`
+          ? `<span class="gs-product-tile__tag"><span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span>Selected</span>`
           : !activeVariant?.available
             ? `<span class="gs-product-tile__tag">Sold out</span>`
             : '';
@@ -893,8 +938,12 @@ class GiftStudioApp {
       btn.addEventListener('click', () => {
         const vid = btn.dataset.gsPickVariant;
         if (!vid || !this.variantIndex.has(vid)) return;
+        const prevDefault = this.state.selectedVariantId;
+        const allWereOnDefault =
+          this.state.recipients.length > 0 &&
+          this.state.recipients.every((r) => String(r.variantId) === String(prevDefault));
         this.state.selectedVariantId = vid;
-        if (this.state.mode === 'same') {
+        if (allWereOnDefault) {
           this.state.recipients.forEach((r) => {
             r.variantId = vid;
             r.allowVariantSwap = this.hasMultipleSamePriceVariants(vid);
@@ -934,10 +983,10 @@ class GiftStudioApp {
       this.els.recipients.innerHTML = `
         <div class="gs-empty">
           <p class="gs-empty__title">No recipients added yet</p>
-          <p class="gs-empty__desc">Add friends one by one, import from Apple or Google Contacts, or reserve 5–20 gift links above.</p>
+          <p class="gs-empty__desc">Add friends one by one, import from Apple or Google Contacts, or buy 5–20 gift links above to share yourself.</p>
           <div class="gs-empty__actions">
             <button type="button" class="gs-option-btn" data-gs-empty-add>Add First Friend</button>
-            <button type="button" class="gs-option-btn" data-gs-empty-reserve>Reserve 10 Gift Links (15% Off)</button>
+            <button type="button" class="gs-option-btn" data-gs-empty-reserve>Buy 10 Gift Links (15% Off)</button>
           </div>
         </div>
       `;
@@ -1031,80 +1080,84 @@ class GiftStudioApp {
                   </button>
                 </div>
 
-                ${
-                  this.state.mode === 'per_friend'
-                    ? `<div class="gs-field" style="min-width: 16rem; flex: 1;">
-                        <label class="gs-label" for="gift-${escapeHtml(r.clientId)}">Gift</label>
-                        <select
-                          id="gift-${escapeHtml(r.clientId)}"
-                          class="gs-select"
-                          data-field="${escapeHtml(r.clientId)}.variantId"
-                          data-rec-id="${escapeHtml(r.clientId)}"
-                          data-prop="variantId"
-                          ${isInvalid('variantId')}
-                        >
-                          ${this.buildVariantSelectOptions(r.variantId)}
-                        </select>
-                        ${fieldErr('variantId')}
-                      </div>`
-                    : ''
-                }
+                <div class="gs-field" style="min-width: min(100%, 16rem); flex: 1; max-width: 24rem;">
+                  <label class="gs-label" for="gift-${escapeHtml(r.clientId)}">Gift</label>
+                  <select
+                    id="gift-${escapeHtml(r.clientId)}"
+                    class="gs-select"
+                    data-field="${escapeHtml(r.clientId)}.variantId"
+                    data-rec-id="${escapeHtml(r.clientId)}"
+                    data-prop="variantId"
+                    ${isInvalid('variantId')}
+                  >
+                    ${this.buildVariantSelectOptions(r.variantId)}
+                  </select>
+                  ${fieldErr('variantId')}
+                </div>
               </div>
 
               ${
                 r.mode === 'direct'
-                  ? `<div class="gs-form-grid">
-                      <div class="gs-field">
-                        <label class="gs-label" for="name-${escapeHtml(r.clientId)}">Recipient Full Name</label>
-                        <input id="name-${escapeHtml(r.clientId)}" type="text" class="gs-input" autocomplete="name" value="${escapeHtml(r.name)}" data-field="${escapeHtml(r.clientId)}.name" data-rec-id="${escapeHtml(r.clientId)}" data-prop="name" ${isInvalid('name')}>
-                        ${fieldErr('name')}
+                  ? `<div class="gs-form-rows">
+                      <div class="gs-form-grid gs-form-grid--2">
+                        <div class="gs-field">
+                          <label class="gs-label" for="name-${escapeHtml(r.clientId)}">Full Name</label>
+                          <input id="name-${escapeHtml(r.clientId)}" type="text" class="gs-input" autocomplete="name" value="${escapeHtml(r.name)}" data-field="${escapeHtml(r.clientId)}.name" data-rec-id="${escapeHtml(r.clientId)}" data-prop="name" ${isInvalid('name')}>
+                          ${fieldErr('name')}
+                        </div>
+                        <div class="gs-field">
+                          <label class="gs-label" for="email-${escapeHtml(r.clientId)}">Email <span class="gs-label__opt">(optional)</span></label>
+                          <input id="email-${escapeHtml(r.clientId)}" type="email" inputmode="email" class="gs-input" autocomplete="email" placeholder="For shipping tracking updates" value="${escapeHtml(r.email)}" data-field="${escapeHtml(r.clientId)}.email" data-rec-id="${escapeHtml(r.clientId)}" data-prop="email" ${isInvalid('email')}>
+                          ${fieldErr('email')}
+                        </div>
                       </div>
-                      <div class="gs-field">
-                        <label class="gs-label" for="email-${escapeHtml(r.clientId)}">Recipient Email <span class="gs-label__opt">(optional, for tracking)</span></label>
-                        <input id="email-${escapeHtml(r.clientId)}" type="email" inputmode="email" class="gs-input" autocomplete="email" value="${escapeHtml(r.email)}" data-field="${escapeHtml(r.clientId)}.email" data-rec-id="${escapeHtml(r.clientId)}" data-prop="email" ${isInvalid('email')}>
-                        ${fieldErr('email')}
+                      <div class="gs-form-grid gs-form-grid--address">
+                        <div class="gs-field">
+                          <label class="gs-label" for="addr1-${escapeHtml(r.clientId)}">Street Address</label>
+                          <input id="addr1-${escapeHtml(r.clientId)}" type="text" class="gs-input" autocomplete="street-address" value="${escapeHtml(r.address.address1)}" data-field="${escapeHtml(r.clientId)}.address1" data-rec-id="${escapeHtml(r.clientId)}" data-addr-prop="address1" ${isInvalid('address1')}>
+                          ${fieldErr('address1')}
+                        </div>
+                        <div class="gs-field">
+                          <label class="gs-label" for="addr2-${escapeHtml(r.clientId)}">Apt / Suite <span class="gs-label__opt">(optional)</span></label>
+                          <input id="addr2-${escapeHtml(r.clientId)}" type="text" class="gs-input" value="${escapeHtml(r.address.address2)}" data-rec-id="${escapeHtml(r.clientId)}" data-addr-prop="address2">
+                        </div>
                       </div>
-                      <div class="gs-field gs-field--span-2">
-                        <label class="gs-label" for="addr1-${escapeHtml(r.clientId)}">Street Address</label>
-                        <input id="addr1-${escapeHtml(r.clientId)}" type="text" class="gs-input" autocomplete="street-address" value="${escapeHtml(r.address.address1)}" data-field="${escapeHtml(r.clientId)}.address1" data-rec-id="${escapeHtml(r.clientId)}" data-addr-prop="address1" ${isInvalid('address1')}>
-                        ${fieldErr('address1')}
-                      </div>
-                      <div class="gs-field">
-                        <label class="gs-label" for="addr2-${escapeHtml(r.clientId)}">Apt / Suite <span class="gs-label__opt">(optional)</span></label>
-                        <input id="addr2-${escapeHtml(r.clientId)}" type="text" class="gs-input" value="${escapeHtml(r.address.address2)}" data-rec-id="${escapeHtml(r.clientId)}" data-addr-prop="address2">
-                      </div>
-                      <div class="gs-field">
-                        <label class="gs-label" for="city-${escapeHtml(r.clientId)}">City</label>
-                        <input id="city-${escapeHtml(r.clientId)}" type="text" class="gs-input" autocomplete="address-level2" value="${escapeHtml(r.address.city)}" data-field="${escapeHtml(r.clientId)}.city" data-rec-id="${escapeHtml(r.clientId)}" data-addr-prop="city" ${isInvalid('city')}>
-                        ${fieldErr('city')}
-                      </div>
-                      <div class="gs-field">
-                        <label class="gs-label" for="prov-${escapeHtml(r.clientId)}">State / Province</label>
-                        <input id="prov-${escapeHtml(r.clientId)}" type="text" class="gs-input" autocomplete="address-level1" value="${escapeHtml(r.address.province)}" data-field="${escapeHtml(r.clientId)}.province" data-rec-id="${escapeHtml(r.clientId)}" data-addr-prop="province" ${isInvalid('province')}>
-                        ${fieldErr('province')}
-                      </div>
-                      <div class="gs-field">
-                        <label class="gs-label" for="zip-${escapeHtml(r.clientId)}">Postal Code</label>
-                        <input id="zip-${escapeHtml(r.clientId)}" type="text" class="gs-input" autocomplete="postal-code" value="${escapeHtml(r.address.zip)}" data-field="${escapeHtml(r.clientId)}.zip" data-rec-id="${escapeHtml(r.clientId)}" data-addr-prop="zip" ${isInvalid('zip')}>
-                        ${fieldErr('zip')}
+                      <div class="gs-form-grid gs-form-grid--3">
+                        <div class="gs-field">
+                          <label class="gs-label" for="city-${escapeHtml(r.clientId)}">City</label>
+                          <input id="city-${escapeHtml(r.clientId)}" type="text" class="gs-input" autocomplete="address-level2" value="${escapeHtml(r.address.city)}" data-field="${escapeHtml(r.clientId)}.city" data-rec-id="${escapeHtml(r.clientId)}" data-addr-prop="city" ${isInvalid('city')}>
+                          ${fieldErr('city')}
+                        </div>
+                        <div class="gs-field">
+                          <label class="gs-label" for="prov-${escapeHtml(r.clientId)}">State / Province</label>
+                          <input id="prov-${escapeHtml(r.clientId)}" type="text" class="gs-input" autocomplete="address-level1" value="${escapeHtml(r.address.province)}" data-field="${escapeHtml(r.clientId)}.province" data-rec-id="${escapeHtml(r.clientId)}" data-addr-prop="province" ${isInvalid('province')}>
+                          ${fieldErr('province')}
+                        </div>
+                        <div class="gs-field">
+                          <label class="gs-label" for="zip-${escapeHtml(r.clientId)}">Postal Code</label>
+                          <input id="zip-${escapeHtml(r.clientId)}" type="text" class="gs-input" autocomplete="postal-code" value="${escapeHtml(r.address.zip)}" data-field="${escapeHtml(r.clientId)}.zip" data-rec-id="${escapeHtml(r.clientId)}" data-addr-prop="zip" ${isInvalid('zip')}>
+                          ${fieldErr('zip')}
+                        </div>
                       </div>
                     </div>`
-                  : `<div class="gs-form-grid gs-form-grid--wide">
-                      <div class="gs-field">
-                        <label class="gs-label" for="name-${escapeHtml(r.clientId)}">Friend's Name <span class="gs-label__opt">(optional — can add after checkout)</span></label>
-                        <input id="name-${escapeHtml(r.clientId)}" type="text" class="gs-input" placeholder="e.g. Maya Lin" value="${escapeHtml(r.name)}" data-field="${escapeHtml(r.clientId)}.name" data-rec-id="${escapeHtml(r.clientId)}" data-prop="name">
-                      </div>
-                      <div class="gs-field">
-                        <label class="gs-label" for="delivery-${escapeHtml(r.clientId)}">How should the gift link be sent?</label>
-                        <select id="delivery-${escapeHtml(r.clientId)}" class="gs-select" data-rec-id="${escapeHtml(r.clientId)}" data-prop="deliveryMethod">
-                          <option value="manual_share" ${r.deliveryMethod === 'manual_share' ? 'selected' : ''}>I'll copy or text the link myself</option>
-                          <option value="email_auto" ${r.deliveryMethod === 'email_auto' ? 'selected' : ''}>Email the link automatically after checkout</option>
-                        </select>
-                      </div>
-                      <div class="gs-field">
-                        <label class="gs-label" for="email-${escapeHtml(r.clientId)}">Friend's Email ${r.deliveryMethod === 'email_auto' ? '' : '<span class="gs-label__opt">(optional)</span>'}</label>
-                        <input id="email-${escapeHtml(r.clientId)}" type="email" inputmode="email" class="gs-input" placeholder="friend@example.com" value="${escapeHtml(r.email)}" data-field="${escapeHtml(r.clientId)}.email" data-rec-id="${escapeHtml(r.clientId)}" data-prop="email" ${isInvalid('email')}>
-                        ${fieldErr('email')}
+                  : `<div class="gs-form-rows">
+                      <div class="gs-form-grid gs-form-grid--3">
+                        <div class="gs-field">
+                          <label class="gs-label" for="name-${escapeHtml(r.clientId)}">Friend's Name <span class="gs-label__opt">(optional)</span></label>
+                          <input id="name-${escapeHtml(r.clientId)}" type="text" class="gs-input" placeholder="Or add after checkout" value="${escapeHtml(r.name)}" data-field="${escapeHtml(r.clientId)}.name" data-rec-id="${escapeHtml(r.clientId)}" data-prop="name">
+                        </div>
+                        <div class="gs-field">
+                          <label class="gs-label" for="delivery-${escapeHtml(r.clientId)}">How to Send</label>
+                          <select id="delivery-${escapeHtml(r.clientId)}" class="gs-select" data-rec-id="${escapeHtml(r.clientId)}" data-prop="deliveryMethod">
+                            <option value="manual_share" ${r.deliveryMethod === 'manual_share' ? 'selected' : ''}>I'll copy or text the link myself</option>
+                            <option value="email_auto" ${r.deliveryMethod === 'email_auto' ? 'selected' : ''}>Email link automatically after checkout</option>
+                          </select>
+                        </div>
+                        <div class="gs-field">
+                          <label class="gs-label" for="email-${escapeHtml(r.clientId)}">Friend's Email ${r.deliveryMethod === 'email_auto' ? '' : '<span class="gs-label__opt">(optional)</span>'}</label>
+                          <input id="email-${escapeHtml(r.clientId)}" type="email" inputmode="email" class="gs-input" placeholder="friend@example.com" value="${escapeHtml(r.email)}" data-field="${escapeHtml(r.clientId)}.email" data-rec-id="${escapeHtml(r.clientId)}" data-prop="email" ${isInvalid('email')}>
+                          ${fieldErr('email')}
+                        </div>
                       </div>
                       ${
                         canSwap
@@ -1222,7 +1275,7 @@ class GiftStudioApp {
   renderCards() {
     if (!this.els.cardStudio) return;
     if (this.state.recipients.length === 0) {
-      this.els.cardStudio.innerHTML = `<p class="gs-step__desc">Add friends or reserve gift links above to preview and customize their printed Walden cards.</p>`;
+      this.els.cardStudio.innerHTML = `<p class="gs-section__desc">Add friends or gift links above to preview and customize their printed Walden cards.</p>`;
       return;
     }
 

@@ -502,7 +502,7 @@ export function validateBatchForCheckout(state) {
     errors.push({
       field: 'recipients',
       recipientId: null,
-      message: 'Add at least one friend or reserve gift links before checkout.',
+      message: 'Add at least one friend or gift link before checkout.',
     });
     return errors;
   }
