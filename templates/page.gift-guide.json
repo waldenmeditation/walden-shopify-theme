@@ -625,9 +625,20 @@
         "padding-block-start": 80,
         "padding-block-end": 80
       }
+    },
+    "gift_studio_callout": {
+      "type": "gift-studio-callout",
+      "settings": {
+        "eyebrow": "Multi-Recipient Gifting",
+        "heading": "Gifting for multiple friends? We'll box, card, and ship each one.",
+        "description": "Import contacts or send gift links so friends enter their own address. Free shipping included, plus up to 20% off when you gift 5+.",
+        "button_label": "Open Gift Studio",
+        "button_link": "/pages/gifting"
+      }
     }
   },
   "order": [
+    "gift_studio_callout",
     "main"
   ]
 }
