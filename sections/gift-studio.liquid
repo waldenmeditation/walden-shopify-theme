@@ -23,67 +23,48 @@
   class="gs-root color-{{ section.settings.color_scheme | default: 'scheme-1' }}"
   data-gift-studio
   data-section-id="{{ section.id }}"
-  aria-label="{{ section.settings.heading | default: 'Walden Gift Studio' | escape }}"
+  aria-label="{{ section.settings.heading | default: 'Give the Gift of Mindfulness' | escape }}"
 >
   <div class="gs-container">
-    <header class="gs-header">
-      <div class="gs-header__copy">
-        <p class="gs-eyebrow">{{ section.settings.eyebrow | default: 'Walden Gift Studio' | escape }}</p>
-        <h1 class="gs-title">{{ section.settings.heading | default: 'Send Walden Gifts' | escape }}</h1>
-        <p class="gs-subtitle">
-          {{ section.settings.subtitle | default: 'Individually packaged and shipped to each friend with a printed card. Free shipping included.' | escape }}
-        </p>
-      </div>
-
-      <div class="gs-tiers" role="region" aria-label="Volume gift savings" data-gs-tiers>
-        <div class="gs-tier" data-tier-min="{{ tier_1_qty }}">
-          <span class="gs-tier__qty">{{ tier_1_qty }}+ gifts</span>
-          <span class="gs-tier__pct">{{ tier_1_pct }}% off</span>
-        </div>
-        <div class="gs-tier" data-tier-min="{{ tier_2_qty }}">
-          <span class="gs-tier__qty">{{ tier_2_qty }}+ gifts</span>
-          <span class="gs-tier__pct">{{ tier_2_pct }}% off</span>
-        </div>
-        <div class="gs-tier" data-tier-min="{{ tier_3_qty }}">
-          <span class="gs-tier__qty">{{ tier_3_qty }}+ gifts</span>
-          <span class="gs-tier__pct">{{ tier_3_pct }}% off</span>
-        </div>
-        <div class="gs-tier gs-tier--shipping">
-          <span class="gs-tier__qty">All multi-gifts</span>
-          <span class="gs-tier__pct">Free shipping</span>
+    <!-- Editorial Hero (mirrors walden.us/pages/holiday) -->
+    <header class="gs-hero">
+      <div class="gs-hero__media">
+        {%- if section.settings.hero_image != blank -%}
+          {{ section.settings.hero_image | image_url: width: 2400 | image_tag: class: 'gs-hero__img', loading: 'eager', alt: section.settings.heading }}
+        {%- else -%}
+          <img
+            src="{{ 'hinoki-meditation-bench-holiday-2026-v2.webp' | asset_url }}"
+            alt="{{ section.settings.heading | default: 'Give the Gift of Mindfulness' | escape }}"
+            class="gs-hero__img"
+            loading="eager"
+          >
+        {%- endif -%}
+        <div class="gs-hero__scrim" aria-hidden="true"></div>
+        <div class="gs-hero__overlay">
+          <h1 class="gs-hero__title">{{ section.settings.heading | default: 'Give the Gift of Mindfulness' | escape }}</h1>
+          <p class="gs-hero__subtitle">
+            {{ section.settings.subtitle | default: 'Individually boxed, with a printed card, shipped directly to each friend.' | escape }}
+          </p>
         </div>
       </div>
 
-      <div class="gs-mode-bar">
-        <div class="gs-segmented" role="tablist" aria-label="Gift selection mode">
-          <button
-            type="button"
-            role="tab"
-            class="gs-segmented__btn"
-            aria-selected="true"
-            data-gs-mode="same"
-          >
-            Same Gift for Everyone
-          </button>
-          <button
-            type="button"
-            role="tab"
-            class="gs-segmented__btn"
-            aria-selected="false"
-            data-gs-mode="per_friend"
-          >
-            Pick per Friend
-          </button>
+      <!-- Quiet PDP-style Tier Strip -->
+      <div class="gs-tier-strip" role="region" aria-label="Volume gift pricing" data-gs-tiers>
+        <div class="gs-tier-item" data-tier-min="{{ tier_1_qty }}">
+          <span class="gs-dot" aria-hidden="true"></span>
+          <span>{{ tier_1_qty }}+ gifts — {{ tier_1_pct }}% off</span>
         </div>
-
-        <button
-          type="button"
-          class="gs-text-btn"
-          data-gs-clear-draft
-          hidden
-        >
-          Clear Draft
-        </button>
+        <div class="gs-tier-item" data-tier-min="{{ tier_2_qty }}">
+          <span class="gs-dot" aria-hidden="true"></span>
+          <span>{{ tier_2_qty }}+ gifts — {{ tier_2_pct }}% off</span>
+        </div>
+        <div class="gs-tier-item" data-tier-min="{{ tier_3_qty }}">
+          <span class="gs-dot" aria-hidden="true"></span>
+          <span>{{ tier_3_qty }}+ gifts — {{ tier_3_pct }}% off</span>
+        </div>
+        <div class="gs-tier-item gs-tier-item--static">
+          <span>Free shipping on all multi-gift orders</span>
+        </div>
       </div>
     </header>
 
@@ -94,49 +75,87 @@
 
     <div class="gs-layout">
       <div class="gs-main">
-        <!-- Step 1: Curated Gift Catalog -->
-        <section class="gs-step" aria-labelledby="gs-step-1-heading-{{ section.id }}" data-gs-step="catalog">
-          <div class="gs-step__head">
-            <span class="gs-step__num">1</span>
-            <div>
-              <h2 id="gs-step-1-heading-{{ section.id }}" class="gs-step__title" data-gs-catalog-title>
-                Choose a Gift for Everyone
+        <!-- Step 1: Borderless Studio Catalog Grid -->
+        <section class="gs-section" aria-labelledby="gs-catalog-heading-{{ section.id }}" data-gs-step="catalog">
+          <div class="gs-section__bar">
+            <div class="gs-section__bar-left">
+              <h2 id="gs-catalog-heading-{{ section.id }}" class="gs-section__title" data-gs-catalog-title>
+                Select a Gift
               </h2>
-              <p class="gs-step__desc" data-gs-catalog-desc>
-                Every item is boxed individually for its recipient. Select a color or finish below.
-              </p>
+              <div class="gs-tabs" role="tablist" aria-label="Gift selection mode">
+                <button
+                  type="button"
+                  role="tab"
+                  class="gs-tab"
+                  aria-selected="true"
+                  data-gs-mode="same"
+                >
+                  Same Gift for Everyone
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  class="gs-tab"
+                  aria-selected="false"
+                  data-gs-mode="per_friend"
+                >
+                  Pick per Friend
+                </button>
+              </div>
             </div>
+
+            <button
+              type="button"
+              class="gs-link-btn"
+              data-gs-clear-draft
+              hidden
+            >
+              Clear Draft
+            </button>
           </div>
+
+          <p class="gs-section__desc" data-gs-catalog-desc>
+            Each gift is individually packaged for its recipient. Choose a piece and finish below.
+          </p>
 
           <div class="gs-catalog-grid" data-gs-catalog-grid role="list"></div>
         </section>
 
-        <!-- Step 2: Friends & Delivery -->
-        <section class="gs-step" aria-labelledby="gs-step-2-heading-{{ section.id }}" data-gs-step="friends">
-          <div class="gs-step__head">
-            <span class="gs-step__num">2</span>
-            <div>
-              <h2 id="gs-step-2-heading-{{ section.id }}" class="gs-step__title">
-                Add Friends or Reserve Gift Links
-              </h2>
-              <p class="gs-step__desc">
-                Import contacts, ship directly when you have their address, or reserve gift links to text or email right after checkout.
-              </p>
+        <!-- Step 2: Friends & Bulk Gift Links -->
+        <section class="gs-section gs-section--divided" aria-labelledby="gs-friends-heading-{{ section.id }}" data-gs-step="friends">
+          <div class="gs-section__bar">
+            <h2 id="gs-friends-heading-{{ section.id }}" class="gs-section__title">Recipients</h2>
+            <div class="gs-import-links" role="toolbar" aria-label="Add or import friends">
+              <button type="button" class="gs-link-btn" data-gs-add-friend>+ Add Friend</button>
+              <button type="button" class="gs-link-btn" data-gs-import-vcf-btn>Import Apple Contacts (.vcf)…</button>
+              <input
+                type="file"
+                accept=".vcf,text/vcard,text/x-vcard"
+                multiple
+                class="visually-hidden"
+                data-gs-vcf-input
+              >
+              <button type="button" class="gs-link-btn" data-gs-import-google-btn>Google Contacts…</button>
+              <button type="button" class="gs-link-btn" data-gs-import-csv-btn>Paste / CSV…</button>
+              <button type="button" class="gs-link-btn" data-gs-import-android-btn hidden>Phone Contacts…</button>
             </div>
           </div>
 
-          <!-- Quick Bulk Reserve-N Bar -->
-          <div class="gs-bulk-card">
-            <div class="gs-bulk-card__copy">
-              <h3 class="gs-bulk-card__title">Buying 5–20+ gifts without addresses handy?</h3>
-              <p class="gs-bulk-card__desc">
-                Reserve gift links now to lock in your volume discount. After checkout, personalize each friend's name &amp; card and text or email their link — they enter their own address.
+          <!-- Quiet #F2F2F2 Bulk Gift-Links Strip -->
+          <div class="gs-bulk-strip" data-gs-dropzone>
+            <div class="gs-bulk-strip__copy">
+              <p class="gs-bulk-strip__title">
+                <span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span>
+                <span>Reserve shareable gift links</span>
+              </p>
+              <p class="gs-bulk-strip__desc">
+                Don't have addresses handy? Buy 5–20+ gifts now to lock in volume savings, then personalize each friend's name &amp; card after checkout — they enter their own address. You can also drop an Apple <code>.vcf</code> or <code>.csv</code> file here.
               </p>
             </div>
-            <div class="gs-bulk-card__actions">
-              <button type="button" class="gs-btn gs-btn--secondary" data-gs-reserve="5">Reserve 5 Gift Links</button>
-              <button type="button" class="gs-btn gs-btn--secondary" data-gs-reserve="10">Reserve 10 Gift Links</button>
-              <button type="button" class="gs-btn gs-btn--secondary" data-gs-reserve="20">Reserve 20 Gift Links</button>
+            <div class="gs-bulk-strip__actions">
+              <button type="button" class="gs-option-btn" data-gs-reserve="5">Reserve 5</button>
+              <button type="button" class="gs-option-btn" data-gs-reserve="10">Reserve 10</button>
+              <button type="button" class="gs-option-btn" data-gs-reserve="20">Reserve 20</button>
               <div class="gs-bulk-custom">
                 <label for="gs-custom-reserve-{{ section.id }}" class="visually-hidden">Custom number of gift links</label>
                 <input
@@ -149,42 +168,9 @@
                   class="gs-input gs-input--compact"
                   data-gs-custom-reserve-input
                 >
-                <button type="button" class="gs-btn gs-btn--secondary" data-gs-custom-reserve-btn>Reserve Links</button>
+                <button type="button" class="gs-option-btn" data-gs-custom-reserve-btn>Reserve Links</button>
               </div>
             </div>
-          </div>
-
-          <!-- Contact Import Toolbar -->
-          <div class="gs-toolbar" role="toolbar" aria-label="Add or import friends">
-            <button type="button" class="gs-btn gs-btn--secondary" data-gs-add-friend>
-              Add Friend
-            </button>
-            <button type="button" class="gs-btn gs-btn--secondary" data-gs-import-vcf-btn>
-              Import Apple Contacts (.vcf)…
-            </button>
-            <input
-              type="file"
-              accept=".vcf,text/vcard,text/x-vcard"
-              multiple
-              class="visually-hidden"
-              data-gs-vcf-input
-            >
-            <button type="button" class="gs-btn gs-btn--secondary" data-gs-import-google-btn>
-              Import Google Contacts…
-            </button>
-            <button type="button" class="gs-btn gs-btn--secondary" data-gs-import-csv-btn>
-              Paste or Upload CSV…
-            </button>
-            <button type="button" class="gs-btn gs-btn--secondary" data-gs-import-android-btn hidden>
-              Pick Phone Contacts…
-            </button>
-          </div>
-
-          <div class="gs-dropzone" data-gs-dropzone>
-            <p class="gs-dropzone__text">
-              Drop an Apple Contacts <code>.vcf</code> or <code>.csv</code> file here.
-              <span class="gs-dropzone__hint">Tip: In Mac or iPhone Contacts, select friends → Export or Share vCard.</span>
-            </p>
           </div>
 
           <div class="gs-inline-notice" role="status" aria-live="polite" data-gs-import-status hidden></div>
@@ -193,23 +179,18 @@
           <div class="gs-recipients" data-gs-recipients></div>
         </section>
 
-        <!-- Step 3: Write Cards -->
-        <section class="gs-step" aria-labelledby="gs-step-3-heading-{{ section.id }}" data-gs-step="cards">
-          <div class="gs-step__head">
-            <span class="gs-step__num">3</span>
-            <div>
-              <h2 id="gs-step-3-heading-{{ section.id }}" class="gs-step__title">
-                Write Printed Gift Cards
-              </h2>
-              <p class="gs-step__desc">
-                Every box includes a printed Walden card. Write one note for everyone, customize individual friends, or personalize reserved gift links after checkout.
-              </p>
-            </div>
+        <!-- Step 3: Printed Cards -->
+        <section class="gs-section gs-section--divided" aria-labelledby="gs-cards-heading-{{ section.id }}" data-gs-step="cards">
+          <div class="gs-section__bar">
+            <h2 id="gs-cards-heading-{{ section.id }}" class="gs-section__title">Printed Cards</h2>
           </div>
+          <p class="gs-section__desc">
+            Every box includes a heavyweight Walden note card. Write one note for everyone, customize individual cards, or personalize reserved gift links after checkout.
+          </p>
 
-          <div class="gs-card-sender">
+          <div class="gs-card-controls">
             <div class="gs-field">
-              <label for="gs-sender-signature" class="gs-label">From (how your name appears on every card)</label>
+              <label for="gs-sender-signature" class="gs-label">From</label>
               <input
                 id="gs-sender-signature"
                 type="text"
@@ -220,28 +201,28 @@
               >
               <p class="gs-field-error" data-gs-error="senderSignature" hidden></p>
             </div>
-          </div>
 
-          <div class="gs-batch-card-box">
-            <div class="gs-batch-card-box__head">
-              <label for="gs-shared-note-{{ section.id }}" class="gs-label">Shared card message (optional)</label>
-              <button type="button" class="gs-chip-btn" data-gs-insert-first-name>
-                + Insert {first_name}
-              </button>
-            </div>
-            <textarea
-              id="gs-shared-note-{{ section.id }}"
-              class="gs-textarea"
-              rows="3"
-              maxlength="{{ max_card_length }}"
-              placeholder="Hi {first_name}, wishing you calm and grounded days ahead."
-              data-gs-shared-note
-            ></textarea>
-            <div class="gs-batch-card-box__foot">
-              <span class="gs-char-count" data-gs-shared-count>0 / {{ max_card_length }}</span>
-              <button type="button" class="gs-btn gs-btn--secondary" data-gs-apply-all-cards>
-                Apply to All Cards
-              </button>
+            <div class="gs-field gs-field--shared">
+              <div class="gs-field__head">
+                <label for="gs-shared-note-{{ section.id }}" class="gs-label">Shared note <span class="gs-label__opt">(optional)</span></label>
+                <button type="button" class="gs-link-btn gs-link-btn--sm" data-gs-insert-first-name>
+                  + Insert {first_name}
+                </button>
+              </div>
+              <textarea
+                id="gs-shared-note-{{ section.id }}"
+                class="gs-textarea"
+                rows="2"
+                maxlength="{{ max_card_length }}"
+                placeholder="Hi {first_name}, wishing you calm and grounded days ahead."
+                data-gs-shared-note
+              ></textarea>
+              <div class="gs-field__foot">
+                <span class="gs-meta" data-gs-shared-count>0 / {{ max_card_length }}</span>
+                <button type="button" class="gs-option-btn" data-gs-apply-all-cards>
+                  Apply to All Cards
+                </button>
+              </div>
             </div>
           </div>
 
@@ -251,33 +232,31 @@
         {% if section.settings.concierge_email != blank %}
           <footer class="gs-concierge">
             <p>
-              Planning a custom corporate or 50+ gift order with custom engraving or invoicing?
+              Planning a custom corporate order of 50+ pieces, custom etching, or invoicing?
               <a href="mailto:{{ section.settings.concierge_email | escape }}?subject=Walden%20Corporate%20Gifting">
-                Email our gifting concierge ({{ section.settings.concierge_email | escape }})
+                Contact our gifting concierge
               </a>
             </p>
           </footer>
         {% endif %}
       </div>
 
-      <!-- Sticky Summary Rail -->
+      <!-- Sticky PDP-Style Order Summary Column (Unboxed, #FFFFFF ground + #F2F2F2 info strips) -->
       <aside class="gs-summary" aria-label="Gift order summary">
-        <div class="gs-summary__card">
-          <h2 class="gs-summary__title">Gift Order Summary</h2>
-
-          <div class="gs-summary__tier-nudge" data-gs-tier-nudge></div>
+        <div class="gs-summary__inner">
+          <h2 class="gs-summary__title">Gift Summary</h2>
 
           <dl class="gs-summary__rows">
             <div class="gs-summary__row">
               <dt>Recipients</dt>
               <dd data-gs-summary-count>0 gifts</dd>
             </div>
-            <div class="gs-summary__row gs-summary__row--sub">
-              <dt>Breakdown</dt>
+            <div class="gs-summary__row gs-summary__row--muted">
+              <dt>Delivery</dt>
               <dd data-gs-summary-breakdown>—</dd>
             </div>
             <div class="gs-summary__row">
-              <dt>Gifts subtotal</dt>
+              <dt>Subtotal</dt>
               <dd data-gs-summary-subtotal>$0.00</dd>
             </div>
             <div class="gs-summary__row gs-summary__row--savings" data-gs-summary-discount-row hidden>
@@ -285,7 +264,7 @@
               <dd data-gs-summary-discount>-$0.00</dd>
             </div>
             <div class="gs-summary__row">
-              <dt>Individual packaging &amp; cards</dt>
+              <dt>Gift packaging &amp; cards</dt>
               <dd>Included</dd>
             </div>
             <div class="gs-summary__row">
@@ -302,15 +281,25 @@
 
           <button
             type="button"
-            class="gs-btn gs-btn--primary gs-summary__cta"
+            class="gs-primary-btn"
             data-gs-checkout-btn
           >
             Checkout Gifts
           </button>
 
-          <p class="gs-summary__footnote">
-            Pay once with Shop Pay, Apple Pay, or card. Direct gifts ship individually; gift links arrive in your Gift Tracker immediately after checkout.
-          </p>
+          <!-- Signature Walden PDP-style borderless #F2F2F2 info strips -->
+          <div class="gs-info-strips">
+            <div class="gs-info-strip" data-gs-tier-nudge>
+              <span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span>
+              <span>Add 5 gifts to unlock 10% off</span>
+            </div>
+            <div class="gs-info-strip">
+              <span>Individually boxed · Printed card · Free shipping</span>
+            </div>
+            <div class="gs-info-strip">
+              <span>Single checkout via Shop Pay, Apple Pay, or card</span>
+            </div>
+          </div>
         </div>
       </aside>
     </div>
@@ -325,15 +314,13 @@
       </header>
 
       <div class="gs-dialog__body">
-        <div class="gs-dialog__row">
-          <p class="gs-dialog__hint">
-            Paste one friend per line (<code>Alex Rivera, alex@example.com</code>) or upload a CSV with columns like <code>Name, Email, Street, Apt, City, State, Zip, Country, Note</code>.
-          </p>
-          <div class="gs-dialog__file-actions">
-            <button type="button" class="gs-btn gs-btn--secondary" data-gs-csv-file-btn>Choose CSV File…</button>
-            <input type="file" accept=".csv,.txt,text/csv,text/plain" class="visually-hidden" data-gs-csv-file-input>
-            <button type="button" class="gs-text-btn" data-gs-download-csv-template>Download CSV Template</button>
-          </div>
+        <p class="gs-dialog__hint">
+          Paste one friend per line (<code>Alex Rivera, alex@example.com</code>) or upload a CSV with columns like <code>Name, Email, Street, Apt, City, State, Zip, Country, Note</code>.
+        </p>
+        <div class="gs-dialog__file-actions">
+          <button type="button" class="gs-option-btn" data-gs-csv-file-btn>Choose CSV File…</button>
+          <input type="file" accept=".csv,.txt,text/csv,text/plain" class="visually-hidden" data-gs-csv-file-input>
+          <button type="button" class="gs-link-btn" data-gs-download-csv-template>Download CSV Template</button>
         </div>
 
         <div class="gs-field">
@@ -347,12 +334,12 @@
           ></textarea>
         </div>
 
-        <div class="gs-preview-box" data-gs-csv-preview aria-live="polite"></div>
+        <div class="gs-info-strip gs-info-strip--left" data-gs-csv-preview aria-live="polite"></div>
       </div>
 
       <footer class="gs-dialog__foot">
-        <button type="button" class="gs-btn gs-btn--secondary" data-gs-dialog-close>Cancel</button>
-        <button type="button" class="gs-btn gs-btn--primary" data-gs-csv-confirm disabled>Add Friends</button>
+        <button type="button" class="gs-option-btn" data-gs-dialog-close>Cancel</button>
+        <button type="button" class="gs-primary-btn gs-primary-btn--inline" data-gs-csv-confirm disabled>Add Friends</button>
       </footer>
     </div>
   </dialog>
@@ -385,8 +372,8 @@
       </div>
 
       <footer class="gs-dialog__foot">
-        <button type="button" class="gs-btn gs-btn--secondary" data-gs-dialog-close>Cancel</button>
-        <button type="button" class="gs-btn gs-btn--primary" data-gs-google-confirm disabled>Add Selected Friends</button>
+        <button type="button" class="gs-option-btn" data-gs-dialog-close>Cancel</button>
+        <button type="button" class="gs-primary-btn gs-primary-btn--inline" data-gs-google-confirm disabled>Add Selected Friends</button>
       </footer>
     </div>
   </dialog>
@@ -411,7 +398,7 @@
               "handle": {{ product.handle | json }},
               "title": {{ product.title | json }},
               "url": {{ product.url | json }},
-              "image": {% if product.featured_image %}{{ product.featured_image | image_url: width: 640 | json }}{% else %}""{% endif %},
+              "image": {% if product.featured_image %}{{ product.featured_image | image_url: width: 800 | json }}{% else %}""{% endif %},
               "variants": [
                 {%- for variant in product.variants -%}
                   {
@@ -419,7 +406,7 @@
                     "title": {{ variant.title | json }},
                     "priceCents": {{ variant.price | json }},
                     "available": {{ variant.available | json }},
-                    "image": {% if variant.featured_image %}{{ variant.featured_image | image_url: width: 640 | json }}{% elsif product.featured_image %}{{ product.featured_image | image_url: width: 640 | json }}{% else %}""{% endif %}
+                    "image": {% if variant.featured_image %}{{ variant.featured_image | image_url: width: 800 | json }}{% elsif product.featured_image %}{{ product.featured_image | image_url: width: 800 | json }}{% else %}""{% endif %}
                   }{% unless forloop.last %},{% endunless %}
                 {%- endfor -%}
               ]
@@ -439,22 +426,21 @@
   "class": "section-wrapper",
   "settings": [
     {
-      "type": "text",
-      "id": "eyebrow",
-      "label": "Eyebrow label",
-      "default": "Walden Gift Studio"
+      "type": "image_picker",
+      "id": "hero_image",
+      "label": "Hero editorial photograph"
     },
     {
       "type": "text",
       "id": "heading",
       "label": "Heading",
-      "default": "Send Walden Gifts"
+      "default": "Give the Gift of Mindfulness"
     },
     {
       "type": "textarea",
       "id": "subtitle",
       "label": "Subtitle",
-      "default": "Individually packaged and shipped to each friend with a printed card. Free shipping included."
+      "default": "Individually boxed, with a printed card, shipped directly to each friend."
     },
     {
       "type": "collection",

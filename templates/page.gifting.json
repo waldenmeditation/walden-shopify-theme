@@ -3,9 +3,9 @@
     "gift_studio": {
       "type": "gift-studio",
       "settings": {
-        "eyebrow": "Walden Gift Studio",
-        "heading": "Send Walden Gifts",
-        "subtitle": "Individually packaged and shipped to each friend with a printed card. Free shipping included.",
+        "hero_image": "shopify://shop_images/Website_Header.png",
+        "heading": "Give the Gift of Mindfulness",
+        "subtitle": "Individually boxed, with a printed card, shipped directly to each friend.",
         "gift_collection": "best-selling-gifts",
         "api_base_url": "https://gifts.walden.us",
         "free_shipping_discount_code": "",

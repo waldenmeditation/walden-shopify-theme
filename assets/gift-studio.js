@@ -800,14 +800,12 @@ class GiftStudioApp {
     const isSameMode = this.state.mode === 'same';
 
     if (this.els.catalogTitle) {
-      this.els.catalogTitle.textContent = isSameMode
-        ? 'Choose a Gift for Everyone'
-        : 'Curated Gift Catalog (Assign Below)';
+      this.els.catalogTitle.textContent = isSameMode ? 'Select a Gift' : 'Curated Gift Catalog';
     }
     if (this.els.catalogDesc) {
       this.els.catalogDesc.textContent = isSameMode
-        ? 'Every item is individually packaged for its recipient. Pick a product and finish below.'
-        : 'Pick a default gift here, or customize each friend’s gift individually in Step 2.';
+        ? 'Each gift is individually boxed for its recipient. Choose a piece and finish below.'
+        : 'Choose a default piece here, then customize each friend’s gift below.';
     }
 
     if (this.products.length === 0) {
@@ -836,57 +834,49 @@ class GiftStudioApp {
           ? `<div class="gs-variants" role="group" aria-label="Options for ${escapeHtml(product.title)}">
               ${product.variants
                 .map((v) => {
-                  const pressed = String(v.id) === String(activeVariant?.id);
+                  const pressed = isProductSelected && String(v.id) === String(activeVariant?.id);
                   const disabledAttr = v.available ? '' : 'disabled';
-                  const soldOut = v.available ? '' : ' (Sold out)';
                   return `<button
                     type="button"
-                    class="gs-variant-pill"
-                    aria-pressed="${pressed && isProductSelected}"
+                    class="gs-option-btn"
+                    aria-pressed="${pressed}"
                     data-gs-pick-variant="${escapeHtml(v.id)}"
                     ${disabledAttr}
-                  >${escapeHtml(v.title)}${soldOut}</button>`;
+                  >${escapeHtml(v.title)}</button>`;
                 })
                 .join('')}
             </div>`
           : '';
 
+        const statusTag = isProductSelected
+          ? `<span class="gs-product-tile__tag"><span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span>${isSameMode ? 'Selected' : 'Default'}</span>`
+          : !activeVariant?.available
+            ? `<span class="gs-product-tile__tag">Sold out</span>`
+            : '';
+
+        const priceFormatted = `${formatMoney(activeVariant?.priceCents || 0, this.currency).replace(/\.00$/, '')} ${this.currency}`;
+
         return `
-          <article class="gs-product-card" role="listitem" data-selected="${isProductSelected}">
-            <div class="gs-product-card__media">
+          <article class="gs-product-tile" role="listitem" data-selected="${isProductSelected}">
+            <button
+              type="button"
+              class="gs-product-tile__media-btn"
+              data-gs-pick-variant="${escapeHtml(activeVariant?.id || '')}"
+              aria-pressed="${isProductSelected}"
+              aria-label="${isProductSelected ? `${escapeHtml(product.title)} selected` : `Select ${escapeHtml(product.title)}`}"
+              ${activeVariant?.available ? '' : 'disabled'}
+            >
+              ${statusTag}
               ${
                 activeVariant?.image || product.image
-                  ? `<img src="${escapeHtml(activeVariant?.image || product.image)}" alt="${escapeHtml(product.title)}" loading="lazy">`
+                  ? `<img class="gs-product-tile__img" src="${escapeHtml(activeVariant?.image || product.image)}" alt="${escapeHtml(product.title)}" loading="lazy">`
                   : ''
               }
-              ${
-                isProductSelected
-                  ? `<span class="gs-product-card__selected-badge">${isSameMode ? 'Selected for All' : 'Default Gift'}</span>`
-                  : ''
-              }
-            </div>
-            <div class="gs-product-card__body">
-              <div class="gs-product-card__top">
-                <h3 class="gs-product-card__title">${escapeHtml(product.title)}</h3>
-                <span class="gs-product-card__price">${escapeHtml(formatMoney(activeVariant?.priceCents || 0, this.currency))}</span>
-              </div>
+            </button>
+            <div class="gs-product-tile__info">
+              <h3 class="gs-product-tile__title">${escapeHtml(product.title)}</h3>
+              <span class="gs-product-tile__price">${escapeHtml(priceFormatted)}</span>
               ${variantsHtml}
-              <button
-                type="button"
-                class="gs-btn ${isProductSelected ? 'gs-btn--selected' : 'gs-btn--secondary'} gs-product-card__action"
-                data-gs-pick-variant="${escapeHtml(activeVariant?.id || '')}"
-                ${activeVariant?.available ? '' : 'disabled'}
-              >
-                ${
-                  isProductSelected
-                    ? isSameMode
-                      ? '✓ Selected for Everyone'
-                      : '✓ Default Gift Selected'
-                    : isSameMode
-                      ? 'Select for Everyone'
-                      : 'Set as Default Gift'
-                }
-              </button>
             </div>
           </article>
         `;
@@ -937,11 +927,11 @@ class GiftStudioApp {
     if (this.state.recipients.length === 0) {
       this.els.recipients.innerHTML = `
         <div class="gs-empty">
-          <p class="gs-empty__title">Your gift list is empty</p>
-          <p class="gs-empty__desc">Add friends individually, import from Apple or Google Contacts, or reserve 5–20 gift links above to unlock bulk savings.</p>
+          <p class="gs-empty__title">No recipients added yet</p>
+          <p class="gs-empty__desc">Add friends one by one, import from Apple or Google Contacts, or reserve 5–20 gift links above.</p>
           <div class="gs-empty__actions">
-            <button type="button" class="gs-btn gs-btn--secondary" data-gs-empty-add>Add First Friend</button>
-            <button type="button" class="gs-btn gs-btn--secondary" data-gs-empty-reserve>Reserve 10 Gift Links (15% Off)</button>
+            <button type="button" class="gs-option-btn" data-gs-empty-add>Add First Friend</button>
+            <button type="button" class="gs-option-btn" data-gs-empty-reserve>Reserve 10 Gift Links (15% Off)</button>
           </div>
         </div>
       `;
@@ -966,11 +956,11 @@ class GiftStudioApp {
           : 'Choose gift';
         const displayName =
           r.name?.trim() ||
-          (r.mode === 'claim_link' ? `Unassigned Gift Link #${idx + 1}` : `Friend #${idx + 1}`);
-        const deliveryBadge =
+          (r.mode === 'claim_link' ? `Gift Link #${idx + 1}` : `Friend #${idx + 1}`);
+        const deliveryTag =
           r.mode === 'direct'
-            ? `<span class="gs-badge gs-badge--direct">Direct Ship${r.address?.city ? ` · ${escapeHtml(r.address.city)}` : ''}</span>`
-            : `<span class="gs-badge">${r.deliveryMethod === 'email_auto' ? 'Auto-Email Gift Link' : 'Shareable Gift Link'}</span>`;
+            ? `<span class="gs-recipient__tag"><span class="gs-dot gs-dot--green" aria-hidden="true"></span>Direct Ship${r.address?.city ? ` · ${escapeHtml(r.address.city)}` : ''}</span>`
+            : `<span class="gs-recipient__tag"><span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span>${r.deliveryMethod === 'email_auto' ? 'Auto-Email Link' : 'Shareable Gift Link'}</span>`;
         const hasRowError = this.validationErrors.some((e) => e.recipientId === r.clientId);
         const canSwap = this.hasMultipleSamePriceVariants(r.variantId);
 
@@ -997,16 +987,16 @@ class GiftStudioApp {
           >
             <header class="gs-recipient__head">
               <div class="gs-recipient__meta">
-                <span class="gs-recipient__index">#${idx + 1}</span>
+                <span class="gs-recipient__index">${String(idx + 1).padStart(2, '0')}</span>
                 <span class="gs-recipient__name">${escapeHtml(displayName)}</span>
-                ${deliveryBadge}
-                <span class="gs-badge">${escapeHtml(giftLabel)}</span>
+                ${deliveryTag}
+                <span class="gs-recipient__tag">${escapeHtml(giftLabel)}</span>
               </div>
               <div class="gs-recipient__controls">
-                <button type="button" class="gs-text-btn" data-gs-toggle-collapse="${escapeHtml(r.clientId)}">
+                <button type="button" class="gs-link-btn gs-link-btn--sm" data-gs-toggle-collapse="${escapeHtml(r.clientId)}">
                   ${r.collapsed && !hasRowError ? 'Edit' : 'Collapse'}
                 </button>
-                <button type="button" class="gs-btn gs-btn--danger" data-gs-remove-recipient="${escapeHtml(r.clientId)}">
+                <button type="button" class="gs-link-btn gs-link-btn--sm gs-link-btn--danger" data-gs-remove-recipient="${escapeHtml(r.clientId)}">
                   Remove
                 </button>
               </div>
@@ -1014,10 +1004,10 @@ class GiftStudioApp {
 
             <div class="gs-recipient__body">
               <div class="gs-recipient__top-row">
-                <div class="gs-segmented gs-segmented--compact" role="group" aria-label="Delivery method for ${escapeHtml(displayName)}">
+                <div class="gs-tabs" role="group" aria-label="Delivery method for ${escapeHtml(displayName)}">
                   <button
                     type="button"
-                    class="gs-segmented__btn"
+                    class="gs-tab"
                     aria-pressed="${r.mode === 'direct'}"
                     data-gs-rec-mode="direct"
                     data-rec-id="${escapeHtml(r.clientId)}"
@@ -1026,7 +1016,7 @@ class GiftStudioApp {
                   </button>
                   <button
                     type="button"
-                    class="gs-segmented__btn"
+                    class="gs-tab"
                     aria-pressed="${r.mode === 'claim_link'}"
                     data-gs-rec-mode="claim_link"
                     data-rec-id="${escapeHtml(r.clientId)}"
@@ -1354,17 +1344,13 @@ class GiftStudioApp {
 
     if (this.els.tierNudge) {
       if (totals.discountPercent > 0 && totals.nextTier) {
-        this.els.tierNudge.dataset.unlocked = 'true';
-        this.els.tierNudge.textContent = `✓ ${totals.discountPercent}% bulk gift savings unlocked! Add ${totals.neededForNext} more for ${totals.nextTier.percent}% off.`;
+        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--green" aria-hidden="true"></span><span>${totals.discountPercent}% bulk gift savings unlocked · Add ${totals.neededForNext} for ${totals.nextTier.percent}% off</span>`;
       } else if (totals.discountPercent > 0) {
-        this.els.tierNudge.dataset.unlocked = 'true';
-        this.els.tierNudge.textContent = `✓ Maximum ${totals.discountPercent}% bulk gift savings unlocked.`;
+        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--green" aria-hidden="true"></span><span>Maximum ${totals.discountPercent}% bulk gift savings unlocked</span>`;
       } else if (totals.nextTier) {
-        this.els.tierNudge.dataset.unlocked = 'false';
-        this.els.tierNudge.textContent = `Add ${totals.neededForNext} ${totals.neededForNext === 1 ? 'gift' : 'gifts'} to unlock ${totals.nextTier.percent}% off.`;
+        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span><span>Add ${totals.neededForNext} ${totals.neededForNext === 1 ? 'gift' : 'gifts'} to unlock ${totals.nextTier.percent}% off</span>`;
       } else {
-        this.els.tierNudge.dataset.unlocked = 'false';
-        this.els.tierNudge.textContent = 'Free shipping included on every gift box.';
+        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--green" aria-hidden="true"></span><span>Free shipping included on every gift box</span>`;
       }
     }
 
