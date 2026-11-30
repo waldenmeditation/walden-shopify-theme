@@ -823,16 +823,22 @@ class GiftStudioApp {
     this.els.catalogGrid.innerHTML = this.products
       .map((product) => {
         const isProductSelected = activeEntry?.product.id === product.id;
+        const rawVariants = product.variants || [];
+        const availableVariants = rawVariants.filter((v) => v.available);
+        const visibleVariants =
+          this.config.hideSoldOutVariants !== false && availableVariants.length > 0
+            ? availableVariants
+            : rawVariants;
         const activeVariant = isProductSelected
           ? activeEntry.variant
-          : (product.variants || []).find((v) => v.available) || product.variants[0];
+          : visibleVariants[0] || rawVariants[0];
         const hasMultipleVariants =
-          (product.variants || []).length > 1 &&
-          !(product.variants.length === 1 && product.variants[0].title === 'Default Title');
+          visibleVariants.length > 1 &&
+          !(visibleVariants.length === 1 && visibleVariants[0].title === 'Default Title');
 
         const variantsHtml = hasMultipleVariants
           ? `<div class="gs-variants" role="group" aria-label="Options for ${escapeHtml(product.title)}">
-              ${product.variants
+              ${visibleVariants
                 .map((v) => {
                   const pressed = isProductSelected && String(v.id) === String(activeVariant?.id);
                   const disabledAttr = v.available ? '' : 'disabled';

@@ -383,6 +383,7 @@
     {
       "apiBaseUrl": {{ section.settings.api_base_url | default: 'https://gifts.walden.us' | json }},
       "freeShippingCode": {{ section.settings.free_shipping_discount_code | default: '' | json }},
+      "hideSoldOutVariants": {{ section.settings.hide_sold_out_variants | default: true | json }},
       "maxCardLength": {{ max_card_length | json }},
       "currency": {{ cart.currency.iso_code | default: 'USD' | json }},
       "tiers": [
@@ -446,6 +447,12 @@
       "type": "collection",
       "id": "gift_collection",
       "label": "Curated giftable collection"
+    },
+    {
+      "type": "checkbox",
+      "id": "hide_sold_out_variants",
+      "label": "Hide sold-out options when other options are in stock",
+      "default": true
     },
     {
       "type": "text",
