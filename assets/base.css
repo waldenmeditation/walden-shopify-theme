@@ -3,14 +3,6 @@
   box-sizing: border-box;
 }
 
-@font-face {
-    font-family: 'Graphik';
-    src: url({{ 'Graphik-Regular.otf' | asset_url }}) format('opentype');
-    font-weight: normal;
-    font-style: normal;
-}
-
-
 body {
   color: var(--color-foreground);
   background: var(--color-background);
@@ -20,8 +12,6 @@ body {
   min-height: 100svh;
 }
 
-
-
 :root {
   --hover-lift-amount: 4px;
   --hover-scale-amount: 1.03;
@@ -30,11 +20,6 @@ body {
   --hover-transition-duration: 0.25s;
   --hover-transition-timing: ease-out;
 }
-
-body, h1, h2, h3, h4, h5, h6, p, span, a {
-    font-family: 'Graphik', sans-serif !important; 
-}
-
 
 html {
   /* Firefox */
