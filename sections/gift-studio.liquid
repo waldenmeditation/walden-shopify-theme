@@ -25,48 +25,49 @@
   data-section-id="{{ section.id }}"
   aria-label="{{ section.settings.heading | default: 'Give the Gift of Mindfulness' | escape }}"
 >
-  <div class="gs-container">
-    <!-- Editorial Hero (mirrors walden.us/pages/holiday) -->
-    <header class="gs-hero">
-      <div class="gs-hero__media">
-        {%- if section.settings.hero_image != blank -%}
-          {{ section.settings.hero_image | image_url: width: 2400 | image_tag: class: 'gs-hero__img', loading: 'eager', alt: section.settings.heading }}
-        {%- else -%}
-          <img
-            src="{{ 'hinoki-meditation-bench-holiday-2026-v2.webp' | asset_url }}"
-            alt="{{ section.settings.heading | default: 'Give the Gift of Mindfulness' | escape }}"
-            class="gs-hero__img"
-            loading="eager"
-          >
-        {%- endif -%}
-        <div class="gs-hero__scrim" aria-hidden="true"></div>
-        <div class="gs-hero__overlay">
-          <h1 class="gs-hero__title">{{ section.settings.heading | default: 'Give the Gift of Mindfulness' | escape }}</h1>
-          <p class="gs-hero__subtitle">
-            {{ section.settings.subtitle | default: 'Individually boxed, with a printed card, shipped directly to each friend.' | escape }}
-          </p>
-        </div>
+  <!-- Full-Bleed Editorial Hero (matches walden.us standard shop / PDP layout) -->
+  <header class="gs-hero">
+    <div class="gs-hero__media">
+      {%- if section.settings.hero_image != blank -%}
+        {{ section.settings.hero_image | image_url: width: 2400 | image_tag: class: 'gs-hero__img', loading: 'eager', alt: section.settings.heading }}
+      {%- else -%}
+        <img
+          src="{{ 'hinoki-meditation-bench-holiday-2026-v2.webp' | asset_url }}"
+          alt="{{ section.settings.heading | default: 'Give the Gift of Mindfulness' | escape }}"
+          class="gs-hero__img"
+          loading="eager"
+        >
+      {%- endif -%}
+      <div class="gs-hero__scrim" aria-hidden="true"></div>
+      <div class="gs-hero__overlay">
+        <h1 class="gs-hero__title">{{ section.settings.heading | default: 'Give the Gift of Mindfulness' | escape }}</h1>
+        <p class="gs-hero__subtitle">
+          {{ section.settings.subtitle | default: 'Individually boxed, with a printed card, shipped directly to each friend.' | escape }}
+        </p>
       </div>
+    </div>
 
-      <!-- Quiet PDP-style Tier Strip -->
-      <div class="gs-tier-strip" role="region" aria-label="Volume gift pricing" data-gs-tiers>
-        <div class="gs-tier-item" data-tier-min="{{ tier_1_qty }}">
-          <span class="gs-dot" aria-hidden="true"></span>
-          <span>{{ tier_1_qty }}+ gifts — {{ tier_1_pct }}% off</span>
-        </div>
-        <div class="gs-tier-item" data-tier-min="{{ tier_2_qty }}">
-          <span class="gs-dot" aria-hidden="true"></span>
-          <span>{{ tier_2_qty }}+ gifts — {{ tier_2_pct }}% off</span>
-        </div>
-        <div class="gs-tier-item" data-tier-min="{{ tier_3_qty }}">
-          <span class="gs-dot" aria-hidden="true"></span>
-          <span>{{ tier_3_qty }}+ gifts — {{ tier_3_pct }}% off</span>
-        </div>
-        <div class="gs-tier-item gs-tier-item--static">
-          <span>Free shipping on all gifts</span>
-        </div>
+    <!-- Quiet Full-Bleed Tier Strip -->
+    <div class="gs-tier-strip" role="region" aria-label="Volume gift pricing" data-gs-tiers>
+      <div class="gs-tier-item" data-tier-min="{{ tier_1_qty }}">
+        <span class="gs-dot" aria-hidden="true"></span>
+        <span>{{ tier_1_qty }}+ gifts — {{ tier_1_pct }}% off</span>
       </div>
-    </header>
+      <div class="gs-tier-item" data-tier-min="{{ tier_2_qty }}">
+        <span class="gs-dot" aria-hidden="true"></span>
+        <span>{{ tier_2_qty }}+ gifts — {{ tier_2_pct }}% off</span>
+      </div>
+      <div class="gs-tier-item" data-tier-min="{{ tier_3_qty }}">
+        <span class="gs-dot" aria-hidden="true"></span>
+        <span>{{ tier_3_qty }}+ gifts — {{ tier_3_pct }}% off</span>
+      </div>
+      <div class="gs-tier-item gs-tier-item--static">
+        <span>Free shipping on all gifts</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="gs-container">
 
     <div class="gs-undo-bar" role="status" aria-live="polite" data-gs-undo-bar hidden>
       <span data-gs-undo-message></span>
@@ -102,7 +103,7 @@
           </div>
 
           <p class="gs-section__desc" data-gs-catalog-desc>
-            Each gift is individually boxed for its recipient. Pick a default piece below — you can still choose a different gift for any friend in your list.
+            Each gift is individually boxed with a printed note card. Add one piece or mix and match — assign recipients and addresses below.
           </p>
 
           <div class="gs-catalog-grid" data-gs-catalog-grid role="list"></div>
@@ -158,7 +159,7 @@
                 <span>Send a gift link — for 1 friend or 20+</span>
               </p>
               <p class="gs-bulk-strip__desc">
-                Don't have their address? Add 1 gift link or buy 5–20+ to unlock volume savings. Right after checkout, personalize each card, text or email the link, and your friend enters their own shipping address. You can also drop an Apple <code>.vcf</code> or <code>.csv</code> file here.
+                Don't have their address? Add 1 gift link or buy 5–20+ to receive volume savings. Right after checkout, personalize each card, text or email the link, and your friend enters their own shipping address. You can also drop an Apple <code>.vcf</code> or <code>.csv</code> file here.
               </p>
             </div>
             <div class="gs-bulk-strip__actions">
@@ -256,6 +257,8 @@
         <div class="gs-summary__inner">
           <h2 class="gs-summary__title">Gift Summary</h2>
 
+          <ul class="gs-summary__items" data-gs-summary-items hidden></ul>
+
           <dl class="gs-summary__rows">
             <div class="gs-summary__row">
               <dt>Recipients</dt>
@@ -301,7 +304,7 @@
           <div class="gs-info-strips">
             <div class="gs-info-strip" data-gs-tier-nudge>
               <span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span>
-              <span>Add 5 gifts to unlock 10% off</span>
+              <span>Add {{ tier_1_qty }} gifts to receive {{ tier_1_pct }}% off</span>
             </div>
             <div class="gs-info-strip">
               <span>Individually boxed · Printed card · Free shipping</span>

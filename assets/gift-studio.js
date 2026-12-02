@@ -49,8 +49,14 @@ class GiftStudioApp {
     this.freeShippingCode = String(this.config.freeShippingCode || '').trim();
 
     this.variantIndex = new Map();
+    this.selectedVariantByProduct = new Map();
     for (const p of this.products) {
-      for (const v of p.variants || []) {
+      const variants = p.variants || [];
+      const firstAvail = variants.find((v) => v.available) || variants[0];
+      if (firstAvail) {
+        this.selectedVariantByProduct.set(String(p.id), String(firstAvail.id));
+      }
+      for (const v of variants) {
         this.variantIndex.set(String(v.id), { product: p, variant: v });
       }
     }
@@ -216,6 +222,7 @@ class GiftStudioApp {
       cardStudio: q('[data-gs-card-studio]'),
       tierNudge: q('[data-gs-tier-nudge]'),
       summaryCount: q('[data-gs-summary-count]'),
+      summaryItems: q('[data-gs-summary-items]'),
       summaryBreakdown: q('[data-gs-summary-breakdown]'),
       summarySubtotal: q('[data-gs-summary-subtotal]'),
       summaryDiscountRow: q('[data-gs-summary-discount-row]'),
@@ -341,6 +348,7 @@ class GiftStudioApp {
       this.state.recipients.push(rec);
       this.state.activeCardClientId = rec.clientId;
       this.saveDraft();
+      this.renderCatalog();
       this.renderRecipients();
       this.renderCards();
       this.renderSummary();
@@ -579,6 +587,7 @@ class GiftStudioApp {
       this.state.activeCardClientId = this.state.recipients[0].clientId;
     }
     this.saveDraft();
+    this.renderCatalog();
     this.renderRecipients();
     this.renderCards();
     this.renderSummary();
@@ -650,6 +659,7 @@ class GiftStudioApp {
     }
 
     this.saveDraft();
+    this.renderCatalog();
     this.renderRecipients();
     this.renderCards();
     this.renderSummary();
@@ -858,6 +868,95 @@ class GiftStudioApp {
     this.renderSummary();
   }
 
+  addGiftVariant(variantId) {
+    const vid = String(variantId || '');
+    const entry = this.getVariantEntry(vid);
+    if (!entry || !entry.variant.available) return;
+
+    this.selectedVariantByProduct.set(String(entry.product.id), vid);
+    this.state.selectedVariantId = vid;
+
+    const rec = this.createBlankRecipient({
+      variantId: vid,
+      mode: 'claim_link',
+      deliveryMethod: 'manual_share',
+      collapsed: this.state.recipients.length >= 3,
+      cardMessage: this.state.sharedNote || '',
+    });
+    this.state.recipients.push(rec);
+    if (!this.state.activeCardClientId) {
+      this.state.activeCardClientId = rec.clientId;
+    }
+
+    this.saveDraft();
+    this.renderCatalog();
+    this.renderRecipients();
+    this.renderCards();
+    this.renderSummary();
+  }
+
+  removeGiftVariant(variantId) {
+    const vid = String(variantId || '');
+    if (!vid) return;
+
+    // Prefer removing an unnamed, uncustomized claim link first so typed recipient details stay intact
+    let idx = -1;
+    for (let i = this.state.recipients.length - 1; i >= 0; i--) {
+      const r = this.state.recipients[i];
+      if (
+        String(r.variantId) === vid &&
+        r.mode === 'claim_link' &&
+        !r.name?.trim() &&
+        !r.email?.trim() &&
+        !r.hasCustomCard
+      ) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx === -1) {
+      for (let i = this.state.recipients.length - 1; i >= 0; i--) {
+        if (String(this.state.recipients[i].variantId) === vid) {
+          idx = i;
+          break;
+        }
+      }
+    }
+    if (idx === -1) return;
+
+    const [removed] = this.state.recipients.splice(idx, 1);
+    if (this.state.activeCardClientId === removed.clientId) {
+      this.state.activeCardClientId = this.state.recipients[0]?.clientId || null;
+    }
+
+    this.saveDraft();
+    this.renderCatalog();
+    this.renderRecipients();
+    this.renderCards();
+    this.renderSummary();
+
+    const hadPersonalDetails = Boolean(
+      removed.name?.trim() ||
+        removed.email?.trim() ||
+        removed.address?.address1?.trim() ||
+        removed.hasCustomCard
+    );
+    if (hadPersonalDetails) {
+      const entry = this.getVariantEntry(removed.variantId);
+      this.showUndo(
+        `Removed ${removed.name?.trim() || entry?.product.title || `Gift #${idx + 1}`}.`,
+        () => {
+          this.state.recipients.splice(idx, 0, removed);
+          this.saveDraft();
+          this.renderCatalog();
+          this.renderRecipients();
+          this.renderCards();
+          this.renderSummary();
+        }
+      );
+    }
+  }
+
   renderCatalog() {
     if (!this.els.catalogGrid) return;
 
@@ -866,18 +965,11 @@ class GiftStudioApp {
     }
     if (this.els.catalogDesc) {
       this.els.catalogDesc.textContent =
-        'Each gift is individually boxed for its recipient. Pick a default piece below — you can still choose a different gift for any friend in your list.';
+        'Each gift is individually boxed with a printed note card. Add one piece or mix and match — assign recipients and addresses below.';
     }
 
     if (this.els.applyGiftAllBtn) {
-      const hasDifferent =
-        this.state.recipients.length > 0 &&
-        this.state.recipients.some((r) => String(r.variantId) !== String(this.state.selectedVariantId));
-      this.els.applyGiftAllBtn.hidden = !hasDifferent;
-      if (hasDifferent) {
-        const entry = this.getVariantEntry(this.state.selectedVariantId);
-        this.els.applyGiftAllBtn.textContent = `Apply ${entry?.product.title || 'Selected Gift'} to All (${this.state.recipients.length})`;
-      }
+      this.els.applyGiftAllBtn.hidden = true;
     }
 
     if (this.products.length === 0) {
@@ -890,20 +982,38 @@ class GiftStudioApp {
       return;
     }
 
-    const activeEntry = this.getVariantEntry(this.state.selectedVariantId);
+    const qtyByVariant = new Map();
+    const qtyByProduct = new Map();
+    for (const r of this.state.recipients) {
+      const vid = String(r.variantId || '');
+      qtyByVariant.set(vid, (qtyByVariant.get(vid) || 0) + 1);
+      const entry = this.getVariantEntry(vid);
+      if (entry) {
+        const pid = String(entry.product.id);
+        qtyByProduct.set(pid, (qtyByProduct.get(pid) || 0) + 1);
+      }
+    }
 
     this.els.catalogGrid.innerHTML = this.products
       .map((product) => {
-        const isProductSelected = activeEntry?.product.id === product.id;
+        const pid = String(product.id);
         const rawVariants = product.variants || [];
         const availableVariants = rawVariants.filter((v) => v.available);
         const visibleVariants =
           this.config.hideSoldOutVariants !== false && availableVariants.length > 0
             ? availableVariants
             : rawVariants;
-        const activeVariant = isProductSelected
-          ? activeEntry.variant
-          : visibleVariants[0] || rawVariants[0];
+        const savedVid = this.selectedVariantByProduct.get(pid);
+        const activeVariant =
+          visibleVariants.find((v) => String(v.id) === String(savedVid)) ||
+          visibleVariants[0] ||
+          rawVariants[0];
+        if (activeVariant) {
+          this.selectedVariantByProduct.set(pid, String(activeVariant.id));
+        }
+
+        const productQty = qtyByProduct.get(pid) || 0;
+        const activeVariantQty = activeVariant ? qtyByVariant.get(String(activeVariant.id)) || 0 : 0;
         const hasMultipleVariants =
           visibleVariants.length > 1 &&
           !(visibleVariants.length === 1 && visibleVariants[0].title === 'Default Title');
@@ -912,7 +1022,7 @@ class GiftStudioApp {
           ? `<div class="gs-variants" role="group" aria-label="Options for ${escapeHtml(product.title)}">
               ${visibleVariants
                 .map((v) => {
-                  const pressed = isProductSelected && String(v.id) === String(activeVariant?.id);
+                  const pressed = String(v.id) === String(activeVariant?.id);
                   const disabledAttr = v.available ? '' : 'disabled';
                   return `<button
                     type="button"
@@ -926,35 +1036,58 @@ class GiftStudioApp {
             </div>`
           : '';
 
-        const statusTag = isProductSelected
-          ? `<span class="gs-product-tile__tag"><span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span>Selected</span>`
-          : !activeVariant?.available
-            ? `<span class="gs-product-tile__tag">Sold out</span>`
-            : '';
+        const statusTag =
+          productQty > 0
+            ? `<span class="gs-product-tile__tag"><span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span>${productQty} in order</span>`
+            : !activeVariant?.available
+              ? `<span class="gs-product-tile__tag">Sold out</span>`
+              : '';
 
         const priceFormatted = `${formatMoney(activeVariant?.priceCents || 0, this.currency).replace(/\.00$/, '')} ${this.currency}`;
+        const variantSuffix =
+          activeVariant?.title && activeVariant.title !== 'Default Title'
+            ? ` (${activeVariant.title})`
+            : '';
+
+        const actionHtml = !activeVariant?.available
+          ? `<button type="button" class="gs-option-btn gs-tile-add-btn" disabled>Sold Out</button>`
+          : activeVariantQty > 0
+            ? `<div class="gs-tile-stepper" role="group" aria-label="${escapeHtml(product.title)}${escapeHtml(variantSuffix)} quantity">
+                <button
+                  type="button"
+                  class="gs-tile-stepper__btn"
+                  data-gs-dec-variant="${escapeHtml(activeVariant.id)}"
+                  aria-label="Remove one ${escapeHtml(product.title)}${escapeHtml(variantSuffix)}"
+                >−</button>
+                <span class="gs-tile-stepper__count">${activeVariantQty} in order</span>
+                <button
+                  type="button"
+                  class="gs-tile-stepper__btn"
+                  data-gs-add-variant="${escapeHtml(activeVariant.id)}"
+                  aria-label="Add another ${escapeHtml(product.title)}${escapeHtml(variantSuffix)}"
+                >+</button>
+              </div>`
+            : `<button
+                type="button"
+                class="gs-option-btn gs-tile-add-btn"
+                data-gs-add-variant="${escapeHtml(activeVariant.id)}"
+              >Add Gift</button>`;
 
         return `
-          <article class="gs-product-tile" role="listitem" data-selected="${isProductSelected}">
-            <button
-              type="button"
-              class="gs-product-tile__media-btn"
-              data-gs-pick-variant="${escapeHtml(activeVariant?.id || '')}"
-              aria-pressed="${isProductSelected}"
-              aria-label="${isProductSelected ? `${escapeHtml(product.title)} selected` : `Select ${escapeHtml(product.title)}`}"
-              ${activeVariant?.available ? '' : 'disabled'}
-            >
+          <article class="gs-product-tile" role="listitem" data-in-order="${productQty > 0}">
+            <div class="gs-product-tile__media">
               ${statusTag}
               ${
                 activeVariant?.image || product.image
                   ? `<img class="gs-product-tile__img" src="${escapeHtml(activeVariant?.image || product.image)}" alt="${escapeHtml(product.title)}" loading="lazy">`
                   : ''
               }
-            </button>
+            </div>
             <div class="gs-product-tile__info">
               <h3 class="gs-product-tile__title">${escapeHtml(product.title)}</h3>
               <span class="gs-product-tile__price">${escapeHtml(priceFormatted)}</span>
               ${variantsHtml}
+              <div class="gs-tile-action">${actionHtml}</div>
             </div>
           </article>
         `;
@@ -964,22 +1097,24 @@ class GiftStudioApp {
     this.els.catalogGrid.querySelectorAll('[data-gs-pick-variant]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const vid = btn.dataset.gsPickVariant;
-        if (!vid || !this.variantIndex.has(vid)) return;
-        const prevDefault = this.state.selectedVariantId;
-        const allWereOnDefault =
-          this.state.recipients.length > 0 &&
-          this.state.recipients.every((r) => String(r.variantId) === String(prevDefault));
+        const entry = this.getVariantEntry(vid);
+        if (!vid || !entry) return;
+        this.selectedVariantByProduct.set(String(entry.product.id), vid);
         this.state.selectedVariantId = vid;
-        if (allWereOnDefault) {
-          this.state.recipients.forEach((r) => {
-            r.variantId = vid;
-            r.allowVariantSwap = this.hasMultipleSamePriceVariants(vid);
-          });
-        }
         this.saveDraft();
         this.renderCatalog();
-        this.renderRecipients();
-        this.renderSummary();
+      });
+    });
+
+    this.els.catalogGrid.querySelectorAll('[data-gs-add-variant]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.addGiftVariant(btn.dataset.gsAddVariant);
+      });
+    });
+
+    this.els.catalogGrid.querySelectorAll('[data-gs-dec-variant]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.removeGiftVariant(btn.dataset.gsDecVariant);
       });
     });
   }
@@ -1230,12 +1365,14 @@ class GiftStudioApp {
           this.state.activeCardClientId = this.state.recipients[0]?.clientId || null;
         }
         this.saveDraft();
+        this.renderCatalog();
         this.renderRecipients();
         this.renderCards();
         this.renderSummary();
         this.showUndo(`Removed ${removed.name?.trim() || `Gift #${idx + 1}`}.`, () => {
           this.state.recipients.splice(idx, 0, removed);
           this.saveDraft();
+          this.renderCatalog();
           this.renderRecipients();
           this.renderCards();
           this.renderSummary();
@@ -1263,6 +1400,7 @@ class GiftStudioApp {
         rec[prop] = el.type === 'checkbox' ? el.checked : el.value;
         if (prop === 'variantId') {
           rec.allowVariantSwap = this.hasMultipleSamePriceVariants(rec.variantId);
+          this.renderCatalog();
           this.renderRecipients();
         } else if (prop === 'deliveryMethod') {
           this.renderRecipients();
@@ -1438,13 +1576,59 @@ class GiftStudioApp {
 
     if (this.els.tierNudge) {
       if (totals.discountPercent > 0 && totals.nextTier) {
-        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--green" aria-hidden="true"></span><span>${totals.discountPercent}% bulk gift savings unlocked · Add ${totals.neededForNext} for ${totals.nextTier.percent}% off</span>`;
+        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--green" aria-hidden="true"></span><span>${totals.discountPercent}% volume savings applied · Add ${totals.neededForNext} for ${totals.nextTier.percent}% off</span>`;
       } else if (totals.discountPercent > 0) {
-        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--green" aria-hidden="true"></span><span>Maximum ${totals.discountPercent}% bulk gift savings unlocked</span>`;
+        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--green" aria-hidden="true"></span><span>${totals.discountPercent}% volume savings applied</span>`;
       } else if (totals.nextTier) {
-        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span><span>Add ${totals.neededForNext} ${totals.neededForNext === 1 ? 'gift' : 'gifts'} to unlock ${totals.nextTier.percent}% off</span>`;
+        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span><span>Add ${totals.neededForNext} ${totals.neededForNext === 1 ? 'gift' : 'gifts'} to receive ${totals.nextTier.percent}% off</span>`;
       } else {
         this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--green" aria-hidden="true"></span><span>Free shipping included on every gift box</span>`;
+      }
+    }
+
+    if (this.els.summaryItems) {
+      if (count === 0) {
+        this.els.summaryItems.hidden = true;
+        this.els.summaryItems.innerHTML = '';
+      } else {
+        const grouped = new Map();
+        for (const r of this.state.recipients) {
+          const vid = String(r.variantId || '');
+          const prev = grouped.get(vid);
+          if (prev) {
+            prev.qty += 1;
+          } else {
+            grouped.set(vid, { vid, qty: 1, entry: this.getVariantEntry(vid) });
+          }
+        }
+        const itemsHtml = [...grouped.values()]
+          .map(({ qty, entry }) => {
+            if (!entry) return '';
+            const variantLabel =
+              entry.variant.title && entry.variant.title !== 'Default Title'
+                ? ` · ${entry.variant.title}`
+                : '';
+            const lineTotal = formatMoney((entry.variant.priceCents || 0) * qty, this.currency).replace(/\.00$/, '');
+            return `
+              <li class="gs-summary__item">
+                <span class="gs-summary__item-name"><span class="gs-summary__item-qty">${qty}×</span>${escapeHtml(entry.product.title)}${escapeHtml(variantLabel)}</span>
+                <span class="gs-summary__item-price">${escapeHtml(lineTotal)}</span>
+              </li>
+            `;
+          })
+          .join('');
+        this.els.summaryItems.innerHTML = `
+          ${itemsHtml}
+          <li class="gs-summary__item">
+            <button type="button" class="gs-link-btn gs-summary__jump" data-gs-jump-recipients>
+              Assign recipients &amp; cards ↓
+            </button>
+          </li>
+        `;
+        this.els.summaryItems.hidden = false;
+        this.els.summaryItems.querySelector('[data-gs-jump-recipients]')?.addEventListener('click', () => {
+          this.root.querySelector('[data-gs-step="friends"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
       }
     }
 
