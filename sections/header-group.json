@@ -17,7 +17,7 @@
         "announcement_PCjGTz": {
           "type": "_announcement",
           "settings": {
-            "text": "Black Friday Early Access — Save 15% Sitewide",
+            "text": "",
             "link": "shopify://pages/holiday",
             "font": "var(--font-body--family)",
             "font_size": "0.875rem",
@@ -31,6 +31,7 @@
       "block_order": [
         "announcement_PCjGTz"
       ],
+      "disabled": true,
       "custom_css": [],
       "name": "t:names.announcement_bar",
       "settings": {
