@@ -1,0 +1,28 @@
+{% assign g = lineItemsForeachitem %}{% assign gname = "" %}{% assign a1 = "" %}{% assign a2 = "" %}{% assign city = "" %}{% assign prov = "" %}{% assign zip = "" %}{% assign country = "US" %}{% assign card = "" %}{% assign sender = "" %}{% for attr in g.customAttributes %}{% if attr.key == "_gift_name" %}{% assign gname = attr.value %}{% elsif attr.key == "_gift_address1" %}{% assign a1 = attr.value %}{% elsif attr.key == "_gift_address2" %}{% assign a2 = attr.value %}{% elsif attr.key == "_gift_city" %}{% assign city = attr.value %}{% elsif attr.key == "_gift_province" %}{% assign prov = attr.value %}{% elsif attr.key == "_gift_zip" %}{% assign zip = attr.value %}{% elsif attr.key == "_gift_country" %}{% assign country = attr.value %}{% elsif attr.key == "Card Note" %}{% assign card = attr.value %}{% elsif attr.key == "From" %}{% assign sender = attr.value %}{% endif %}{% endfor %}{% assign first = gname | split: " " | first %}{% assign last = gname | remove_first: first | strip %}{% assign note = "Gift from " | append: sender | append: " (paid on order " | append: order.name | append: "). Card note: " | append: card %}
+{
+  "order": {
+    "currency": "{{ order.currencyCode }}",
+    "financialStatus": "PAID",
+    "tags": ["gift-split-child"],
+    "note": {{ note | json }},
+    "sourceIdentifier": "{{ g.id }}",
+    "lineItems": [{
+      "variantId": "{{ g.variant.id }}",
+      "quantity": {{ g.quantity }},
+      "priceSet": {"shopMoney": {"amount": 0, "currencyCode": "{{ order.currencyCode }}"}},
+      "properties": [{"name": "Card Note", "value": {{ card | json }}}, {"name": "From", "value": {{ sender | json }}}, {"name": "Paid on order", "value": "{{ order.name }}"}]
+    }],
+    "shippingLines": [{"title": "Gift shipment", "priceSet": {"shopMoney": {"amount": 0, "currencyCode": "{{ order.currencyCode }}"}}}],
+    "shippingAddress": {
+      "firstName": {{ first | json }},
+      "lastName": {{ last | json }},
+      "address1": {{ a1 | json }},
+      "address2": {{ a2 | json }},
+      "city": {{ city | json }},
+      "provinceCode": {{ prov | json }},
+      "zip": {{ zip | json }},
+      "countryCode": {{ country | json }}
+    }
+  },
+  "options": {"inventoryBehaviour": "BYPASS", "sendReceipt": false, "sendFulfillmentReceipt": false}
+}

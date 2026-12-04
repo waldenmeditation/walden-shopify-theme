@@ -1,0 +1,8 @@
+{% capture groups %}{% for fo in order.fulfillmentOrders %}{% if fo.status == "OPEN" %}{% capture items %}{% for foli in fo.lineItems %}{% assign is_gift = false %}{% for attr in foli.lineItem.customAttributes %}{% if attr.key == "_gift_batch_id" %}{% assign is_gift = true %}{% endif %}{% endfor %}{% if is_gift and foli.remainingQuantity > 0 %}{"id": "{{ foli.id }}", "quantity": {{ foli.remainingQuantity }}},{% endif %}{% endfor %}{% endcapture %}{% if items != "" %}{"fulfillmentOrderId": "{{ fo.id }}", "fulfillmentOrderLineItems": [{{ items | remove_last: "," }}]},{% endif %}{% endif %}{% endfor %}{% endcapture %}
+{
+  "fulfillment": {
+    "notifyCustomer": false,
+    "lineItemsByFulfillmentOrder": [{{ groups | remove_last: "," }}]
+  },
+  "message": "Gift items ship as separate gift-split-child orders"
+}
