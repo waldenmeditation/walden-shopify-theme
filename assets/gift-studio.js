@@ -45,7 +45,6 @@ class GiftStudioApp {
     this.tiers = Array.isArray(this.config.tiers) ? this.config.tiers : [];
     this.maxCardLength = Number(this.config.maxCardLength) || 280;
     this.currency = this.config.currency || 'USD';
-    this.apiBaseUrl = String(this.config.apiBaseUrl || '').replace(/\/+$/, '');
     this.freeShippingCode = String(this.config.freeShippingCode || '').trim();
 
     this.variantIndex = new Map();
@@ -75,8 +74,6 @@ class GiftStudioApp {
     this.validationErrors = [];
     this.undoSnapshot = null;
     this.undoTimer = null;
-    this.googleContacts = [];
-    this.googleSelectedIndices = new Set();
     this.isSubmitting = false;
 
     this.loadDraft();
@@ -133,6 +130,7 @@ class GiftStudioApp {
           .map((r) => ({
             ...this.createBlankRecipient(),
             ...r,
+            mode: 'direct',
             variantId: this.variantIndex.has(String(r.variantId))
               ? String(r.variantId)
               : this.state.selectedVariantId,
@@ -168,7 +166,7 @@ class GiftStudioApp {
       name: '',
       email: '',
       phone: '',
-      mode: 'claim_link',
+      mode: 'direct',
       deliveryMethod: 'manual_share',
       allowVariantSwap: this.hasMultipleSamePriceVariants(variantId),
       variantId,
@@ -207,7 +205,6 @@ class GiftStudioApp {
       importDropdown: q('[data-gs-import-dropdown]'),
       vcfBtn: q('[data-gs-import-vcf-btn]'),
       vcfInput: q('[data-gs-vcf-input]'),
-      googleBtn: q('[data-gs-import-google-btn]'),
       csvBtn: q('[data-gs-import-csv-btn]'),
       androidBtn: q('[data-gs-import-android-btn]'),
       dropzone: q('[data-gs-dropzone]'),
@@ -238,10 +235,6 @@ class GiftStudioApp {
       csvTextarea: q('[data-gs-csv-textarea]'),
       csvPreview: q('[data-gs-csv-preview]'),
       csvConfirmBtn: q('[data-gs-csv-confirm]'),
-      googleDialog: q('[data-gs-google-dialog]'),
-      googleSearch: q('[data-gs-google-search]'),
-      googleList: q('[data-gs-google-list]'),
-      googleConfirmBtn: q('[data-gs-google-confirm]'),
     };
 
     if ('contacts' in navigator && 'ContactsManager' in window && this.els.androidBtn) {
@@ -328,7 +321,7 @@ class GiftStudioApp {
       }
     });
 
-    // Quick Reserve-N bulk gift links
+    // Bulk add N blank recipients
     this.els.reserveBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         const count = Number(btn.dataset.gsReserve) || 5;
@@ -444,13 +437,6 @@ class GiftStudioApp {
       }
     });
 
-    // Google Contacts OAuth popup
-    this.els.googleBtn?.addEventListener('click', () => {
-      closeImportDropdown();
-      this.openGoogleContactsPopup();
-    });
-    window.addEventListener('message', (e) => this.handleGoogleContactsMessage(e));
-
     // CSV Dialog
     this.els.csvBtn?.addEventListener('click', () => {
       closeImportDropdown();
@@ -475,18 +461,6 @@ class GiftStudioApp {
       if (parsed.length > 0) {
         this.addImportedContacts(parsed, 'list');
         this.els.csvDialog?.close();
-      }
-    });
-
-    // Google Dialog
-    this.els.googleSearch?.addEventListener('input', () => this.renderGoogleList());
-    this.els.googleConfirmBtn?.addEventListener('click', () => {
-      const selected = [...this.googleSelectedIndices]
-        .map((idx) => this.googleContacts[idx])
-        .filter(Boolean);
-      if (selected.length > 0) {
-        this.addImportedContacts(selected, 'Google Contacts');
-        this.els.googleDialog?.close();
       }
     });
 
@@ -538,7 +512,7 @@ class GiftStudioApp {
 
     this.els.applyAllCardsBtn?.addEventListener('click', () => {
       if (this.state.recipients.length === 0) {
-        this.showImportNotice('Add friends or gift links first before applying a card message.', 'error');
+        this.showImportNotice('Add friends first before applying a card message.', 'error');
         return;
       }
       const prevCards = this.state.recipients.map((r) => ({
@@ -576,7 +550,7 @@ class GiftStudioApp {
       this.state.recipients.push(
         this.createBlankRecipient({
           name: '',
-          mode: 'claim_link',
+          mode: 'direct',
           deliveryMethod: 'manual_share',
           collapsed: collapseBulk,
           cardMessage: this.state.sharedNote || '',
@@ -592,7 +566,7 @@ class GiftStudioApp {
     this.renderCards();
     this.renderSummary();
     this.showImportNotice(
-      `Added ${count} gift ${count === 1 ? 'link' : 'links'}. Name friends and write cards now, or personalize each link right after checkout.`,
+      `Added ${count} ${count === 1 ? 'friend' : 'friends'}. Fill in each name and shipping address below.`,
       'success'
     );
     if (startNum === 0) {
@@ -623,22 +597,18 @@ class GiftStudioApp {
 
   addImportedContacts(contacts, sourceLabel) {
     const collapseLarge = contacts.length >= 6;
-    let directCount = 0;
-    let linkCount = 0;
+    let missingAddressCount = 0;
 
     for (const c of contacts) {
-      const mode = defaultDeliveryModeForContact(c);
-      if (mode === 'direct') directCount++;
-      else linkCount++;
+      if (defaultDeliveryModeForContact(c) !== 'direct') missingAddressCount++;
 
-      const hasEmail = Boolean(c.email && c.email.trim());
       this.state.recipients.push(
         this.createBlankRecipient({
           name: c.name || '',
           email: c.email || '',
           phone: c.phone || '',
-          mode,
-          deliveryMethod: mode === 'claim_link' && hasEmail ? 'email_auto' : 'manual_share',
+          mode: 'direct',
+          deliveryMethod: 'manual_share',
           collapsed: collapseLarge,
           cardMessage: c.note || this.state.sharedNote || '',
           hasCustomCard: Boolean(c.note),
@@ -664,119 +634,13 @@ class GiftStudioApp {
     this.renderCards();
     this.renderSummary();
 
-    const parts = [];
-    if (directCount) parts.push(`${directCount} direct ship`);
-    if (linkCount) parts.push(`${linkCount} gift ${linkCount === 1 ? 'link' : 'links'}`);
+    const missingNote = missingAddressCount
+      ? ` Add a shipping address for ${missingAddressCount} of them below.`
+      : '';
     this.showImportNotice(
-      `Imported ${contacts.length} ${contacts.length === 1 ? 'friend' : 'friends'} from ${sourceLabel} (${parts.join(', ')}).`,
+      `Imported ${contacts.length} ${contacts.length === 1 ? 'friend' : 'friends'} from ${sourceLabel}.${missingNote}`,
       'success'
     );
-  }
-
-  openGoogleContactsPopup() {
-    if (!this.apiBaseUrl) {
-      this.showImportNotice('Google Contacts import is not configured yet. Use Apple Contacts (.vcf) or CSV import.', 'error');
-      return;
-    }
-    const startUrl = `${this.apiBaseUrl}/api/contacts/google/start?origin=${encodeURIComponent(window.location.origin)}`;
-    const width = 520;
-    const height = 640;
-    const left = window.screenX + (window.outerWidth - width) / 2;
-    const top = window.screenY + (window.outerHeight - height) / 2;
-    const popup = window.open(
-      startUrl,
-      'walden_google_contacts',
-      `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
-    );
-    if (!popup) {
-      this.showImportNotice('Your browser blocked the Google sign-in window. Allow popups for this site and try again.', 'error');
-    }
-  }
-
-  handleGoogleContactsMessage(event) {
-    if (!this.apiBaseUrl) return;
-    let expectedOrigin = '';
-    try {
-      expectedOrigin = new URL(this.apiBaseUrl).origin;
-    } catch {
-      return;
-    }
-    if (event.origin !== expectedOrigin) return;
-    const data = event.data;
-    if (
-      !data ||
-      (data.type !== 'walden-google-contacts' && data.type !== 'WALDEN_GOOGLE_CONTACTS')
-    ) {
-      return;
-    }
-
-    if (data.error) {
-      this.showImportNotice(data.error, 'error');
-      return;
-    }
-
-    this.googleContacts = Array.isArray(data.contacts) ? data.contacts : [];
-    this.googleSelectedIndices = new Set();
-    if (this.els.googleSearch) this.els.googleSearch.value = '';
-    this.renderGoogleList();
-    this.els.googleDialog?.showModal();
-    this.els.googleSearch?.focus();
-  }
-
-  renderGoogleList() {
-    if (!this.els.googleList) return;
-    const query = (this.els.googleSearch?.value || '').trim().toLowerCase();
-    const filtered = this.googleContacts
-      .map((c, idx) => ({ c, idx }))
-      .filter(({ c }) => {
-        if (!query) return true;
-        return [c.name, c.email, c.address?.city, c.address?.province]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(query);
-      });
-
-    if (filtered.length === 0) {
-      this.els.googleList.innerHTML = `<p class="gs-dialog__hint">No matching contacts found.</p>`;
-    } else {
-      this.els.googleList.innerHTML = filtered
-        .map(({ c, idx }) => {
-          const checked = this.googleSelectedIndices.has(idx) ? 'checked' : '';
-          const modeLabel =
-            defaultDeliveryModeForContact(c) === 'direct'
-              ? `Address on file (${escapeHtml(c.address.city)}, ${escapeHtml(c.address.province)})`
-              : 'No address — will use Gift Link';
-          return `
-            <label class="gs-google-item">
-              <input type="checkbox" data-google-idx="${idx}" ${checked}>
-              <span>
-                <span class="gs-google-item__name">${escapeHtml(c.name || c.email || 'Unnamed contact')}</span>
-                <span class="gs-google-item__sub">${escapeHtml([c.email, modeLabel].filter(Boolean).join(' · '))}</span>
-              </span>
-            </label>
-          `;
-        })
-        .join('');
-
-      this.els.googleList.querySelectorAll('[data-google-idx]').forEach((cb) => {
-        cb.addEventListener('change', (e) => {
-          const idx = Number(e.target.dataset.googleIdx);
-          if (e.target.checked) this.googleSelectedIndices.add(idx);
-          else this.googleSelectedIndices.delete(idx);
-          this.updateGoogleConfirmBtn();
-        });
-      });
-    }
-    this.updateGoogleConfirmBtn();
-  }
-
-  updateGoogleConfirmBtn() {
-    if (!this.els.googleConfirmBtn) return;
-    const n = this.googleSelectedIndices.size;
-    this.els.googleConfirmBtn.disabled = n === 0;
-    this.els.googleConfirmBtn.textContent =
-      n > 0 ? `Add ${n} ${n === 1 ? 'Friend' : 'Friends'}` : 'Add Selected Friends';
   }
 
   updateCsvPreview() {
@@ -793,18 +657,17 @@ class GiftStudioApp {
       this.els.csvPreview.textContent = 'Paste names, emails, or CSV rows above to preview.';
       return;
     }
-    const direct = parsed.filter((c) => defaultDeliveryModeForContact(c) === 'direct').length;
-    const links = parsed.length - direct;
-    this.els.csvPreview.textContent = `Ready to add ${parsed.length} ${
-      parsed.length === 1 ? 'friend' : 'friends'
-    }: ${direct} direct ship, ${links} gift ${links === 1 ? 'link' : 'links'}.`;
+    const missing = parsed.filter((c) => defaultDeliveryModeForContact(c) !== 'direct').length;
+    this.els.csvPreview.textContent = `Ready to add ${parsed.length} ${parsed.length === 1 ? 'friend' : 'friends'}${
+      missing ? ` (${missing} still need a shipping address)` : ''
+    }.`;
   }
 
   downloadCsvTemplate() {
     const csv = [
       'Name,Email,Street,Apt,City,State,Zip,Country,Note',
       'Alex Rivera,alex@example.com,142 Mercer St,4B,New York,NY,10012,US,"Wishing you calm mornings, Alex."',
-      'Maya Lin,maya@studio.co,,,,,,,"Pick your favorite color!"',
+      'Maya Lin,maya@studio.co,88 Linden Ave,,Oakland,CA,94611,US,"Happy holidays, Maya."',
     ].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -878,7 +741,7 @@ class GiftStudioApp {
 
     const rec = this.createBlankRecipient({
       variantId: vid,
-      mode: 'claim_link',
+      mode: 'direct',
       deliveryMethod: 'manual_share',
       collapsed: this.state.recipients.length >= 3,
       cardMessage: this.state.sharedNote || '',
@@ -899,13 +762,13 @@ class GiftStudioApp {
     const vid = String(variantId || '');
     if (!vid) return;
 
-    // Prefer removing an unnamed, uncustomized claim link first so typed recipient details stay intact
+    // Prefer removing a blank, uncustomized recipient first so typed recipient details stay intact
     let idx = -1;
     for (let i = this.state.recipients.length - 1; i >= 0; i--) {
       const r = this.state.recipients[i];
       if (
         String(r.variantId) === vid &&
-        r.mode === 'claim_link' &&
+        !r.address?.address1?.trim() &&
         !r.name?.trim() &&
         !r.email?.trim() &&
         !r.hasCustomCard
@@ -1145,19 +1008,15 @@ class GiftStudioApp {
       this.els.recipients.innerHTML = `
         <div class="gs-empty">
           <p class="gs-empty__title">Who are you gifting?</p>
-          <p class="gs-empty__desc">Send a single gift to one friend, import from Apple or Google Contacts, or buy multiple gift links to share yourself.</p>
+          <p class="gs-empty__desc">Ship a gift to one friend, or add a whole list and send each gift to its own address in a single checkout.</p>
           <div class="gs-empty__actions">
             <button type="button" class="gs-option-btn" data-gs-empty-add>Ship to 1 Friend</button>
-            <button type="button" class="gs-option-btn" data-gs-empty-one-link>Send 1 Gift Link</button>
-            <button type="button" class="gs-option-btn" data-gs-empty-reserve>Buy 10 Gift Links (15% Off)</button>
+            <button type="button" class="gs-option-btn" data-gs-empty-reserve>Add 10 Friends</button>
           </div>
         </div>
       `;
       this.els.recipients.querySelector('[data-gs-empty-add]')?.addEventListener('click', () => {
         this.els.addFriendBtn?.click();
-      });
-      this.els.recipients.querySelector('[data-gs-empty-one-link]')?.addEventListener('click', () => {
-        this.reserveGiftLinks(1);
       });
       this.els.recipients.querySelector('[data-gs-empty-reserve]')?.addEventListener('click', () => {
         this.reserveGiftLinks(10);
@@ -1177,11 +1036,11 @@ class GiftStudioApp {
           : 'Choose gift';
         const displayName =
           r.name?.trim() ||
-          (r.mode === 'claim_link' ? `Gift Link #${idx + 1}` : `Friend #${idx + 1}`);
+          `Friend #${idx + 1}`;
         const deliveryTag =
           r.mode === 'direct'
-            ? `<span class="gs-recipient__tag"><span class="gs-dot gs-dot--green" aria-hidden="true"></span>Direct Ship${r.address?.city ? ` · ${escapeHtml(r.address.city)}` : ''}</span>`
-            : `<span class="gs-recipient__tag"><span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span>${r.deliveryMethod === 'email_auto' ? 'Auto-Email Link' : 'Shareable Gift Link'}</span>`;
+            ? `<span class="gs-recipient__tag"><span class="gs-dot gs-dot--green" aria-hidden="true"></span>Ships to${r.address?.city ? ` ${escapeHtml(r.address.city)}` : ' —'}</span>`
+            : '';
         const hasRowError = this.validationErrors.some((e) => e.recipientId === r.clientId);
         const canSwap = this.hasMultipleSamePriceVariants(r.variantId);
 
@@ -1225,27 +1084,6 @@ class GiftStudioApp {
 
             <div class="gs-recipient__body">
               <div class="gs-recipient__top-row">
-                <div class="gs-tabs" role="group" aria-label="Delivery method for ${escapeHtml(displayName)}">
-                  <button
-                    type="button"
-                    class="gs-tab"
-                    aria-pressed="${r.mode === 'direct'}"
-                    data-gs-rec-mode="direct"
-                    data-rec-id="${escapeHtml(r.clientId)}"
-                  >
-                    Ship Directly
-                  </button>
-                  <button
-                    type="button"
-                    class="gs-tab"
-                    aria-pressed="${r.mode === 'claim_link'}"
-                    data-gs-rec-mode="claim_link"
-                    data-rec-id="${escapeHtml(r.clientId)}"
-                  >
-                    Send Gift Link
-                  </button>
-                </div>
-
                 <div class="gs-field" style="min-width: min(100%, 16rem); flex: 1; max-width: 24rem;">
                   <label class="gs-label" for="gift-${escapeHtml(r.clientId)}">Gift</label>
                   <select
@@ -1262,9 +1100,7 @@ class GiftStudioApp {
                 </div>
               </div>
 
-              ${
-                r.mode === 'direct'
-                  ? `<div class="gs-form-rows">
+              <div class="gs-form-rows">
                       <div class="gs-form-grid gs-form-grid--2">
                         <div class="gs-field">
                           <label class="gs-label" for="name-${escapeHtml(r.clientId)}">Full Name</label>
@@ -1305,36 +1141,7 @@ class GiftStudioApp {
                           ${fieldErr('zip')}
                         </div>
                       </div>
-                    </div>`
-                  : `<div class="gs-form-rows">
-                      <div class="gs-form-grid gs-form-grid--3">
-                        <div class="gs-field">
-                          <label class="gs-label" for="name-${escapeHtml(r.clientId)}">Friend's Name <span class="gs-label__opt">(optional)</span></label>
-                          <input id="name-${escapeHtml(r.clientId)}" type="text" class="gs-input" placeholder="Or add after checkout" value="${escapeHtml(r.name)}" data-field="${escapeHtml(r.clientId)}.name" data-rec-id="${escapeHtml(r.clientId)}" data-prop="name">
-                        </div>
-                        <div class="gs-field">
-                          <label class="gs-label" for="delivery-${escapeHtml(r.clientId)}">How to Send</label>
-                          <select id="delivery-${escapeHtml(r.clientId)}" class="gs-select" data-rec-id="${escapeHtml(r.clientId)}" data-prop="deliveryMethod">
-                            <option value="manual_share" ${r.deliveryMethod === 'manual_share' ? 'selected' : ''}>I'll copy or text the link myself</option>
-                            <option value="email_auto" ${r.deliveryMethod === 'email_auto' ? 'selected' : ''}>Email link automatically after checkout</option>
-                          </select>
-                        </div>
-                        <div class="gs-field">
-                          <label class="gs-label" for="email-${escapeHtml(r.clientId)}">Friend's Email ${r.deliveryMethod === 'email_auto' ? '' : '<span class="gs-label__opt">(optional)</span>'}</label>
-                          <input id="email-${escapeHtml(r.clientId)}" type="email" inputmode="email" class="gs-input" placeholder="friend@example.com" value="${escapeHtml(r.email)}" data-field="${escapeHtml(r.clientId)}.email" data-rec-id="${escapeHtml(r.clientId)}" data-prop="email" ${isInvalid('email')}>
-                          ${fieldErr('email')}
-                        </div>
-                      </div>
-                      ${
-                        canSwap
-                          ? `<label class="gs-checkbox-row">
-                              <input type="checkbox" data-rec-id="${escapeHtml(r.clientId)}" data-prop="allowVariantSwap" ${r.allowVariantSwap ? 'checked' : ''}>
-                              <span>Let friend choose their preferred color or finish (same price)</span>
-                            </label>`
-                          : ''
-                      }
-                    </div>`
-              }
+                    </div>
             </div>
           </article>
         `;
@@ -1380,17 +1187,6 @@ class GiftStudioApp {
       });
     });
 
-    this.els.recipients.querySelectorAll('[data-gs-rec-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const rec = this.state.recipients.find((r) => r.clientId === btn.dataset.recId);
-        if (!rec) return;
-        rec.mode = btn.dataset.gsRecMode;
-        this.saveDraft();
-        this.renderRecipients();
-        this.renderSummary();
-      });
-    });
-
     this.els.recipients.querySelectorAll('[data-prop]').forEach((el) => {
       const evt = el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input';
       el.addEventListener(evt, () => {
@@ -1410,7 +1206,7 @@ class GiftStudioApp {
           if (headName) {
             headName.textContent =
               rec.name.trim() ||
-              (rec.mode === 'claim_link' ? `Unassigned Gift Link #${idx + 1}` : `Friend #${idx + 1}`);
+              `Friend #${idx + 1}`;
           }
           this.renderCards();
         }
@@ -1444,7 +1240,7 @@ class GiftStudioApp {
   renderCards() {
     if (!this.els.cardStudio) return;
     if (this.state.recipients.length === 0) {
-      this.els.cardStudio.innerHTML = `<p class="gs-section__desc">Add friends or gift links above to preview and customize their printed Walden cards.</p>`;
+      this.els.cardStudio.innerHTML = `<p class="gs-section__desc">Add friends above to preview and customize their printed Walden cards.</p>`;
       return;
     }
 
@@ -1460,7 +1256,7 @@ class GiftStudioApp {
 
     const tabsHtml = this.state.recipients
       .map((r, idx) => {
-        const label = r.name?.trim() || (r.mode === 'claim_link' ? `Gift Link #${idx + 1}` : `Friend #${idx + 1}`);
+        const label = r.name?.trim() || `Friend #${idx + 1}`;
         const status = !r.cardMessage?.trim()
           ? 'No note'
           : r.hasCustomCard
@@ -1480,7 +1276,7 @@ class GiftStudioApp {
       })
       .join('');
 
-    const activeName = active.name?.trim() || (active.mode === 'claim_link' ? `Gift Link #${activeIdx + 1}` : `Friend #${activeIdx + 1}`);
+    const activeName = active.name?.trim() || `Friend #${activeIdx + 1}`;
     const renderedMsg = interpolateCardMessage(active.cardMessage || '', active.name || '');
     const logoUrl = typeof this.config.logoUrl === 'string' ? this.config.logoUrl.trim() : '';
     const brandHtml = logoUrl
@@ -1564,8 +1360,6 @@ class GiftStudioApp {
 
   renderSummary() {
     const count = this.state.recipients.length;
-    const directCount = this.state.recipients.filter((r) => r.mode === 'direct').length;
-    const linkCount = count - directCount;
     const totals = this.computeTotals();
 
     // Highlight volume tier strip
@@ -1582,7 +1376,7 @@ class GiftStudioApp {
       } else if (totals.nextTier) {
         this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span><span>Add ${totals.neededForNext} ${totals.neededForNext === 1 ? 'gift' : 'gifts'} to receive ${totals.nextTier.percent}% off</span>`;
       } else {
-        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--green" aria-hidden="true"></span><span>Free shipping included on every gift box</span>`;
+        this.els.tierNudge.innerHTML = `<span class="gs-dot gs-dot--green" aria-hidden="true"></span><span>Every gift ships to its own address</span>`;
       }
     }
 
@@ -1639,10 +1433,7 @@ class GiftStudioApp {
       if (count === 0) {
         this.els.summaryBreakdown.textContent = '—';
       } else {
-        const parts = [];
-        if (directCount) parts.push(`${directCount} direct ship`);
-        if (linkCount) parts.push(`${linkCount} gift ${linkCount === 1 ? 'link' : 'links'}`);
-        this.els.summaryBreakdown.textContent = parts.join(' · ');
+        this.els.summaryBreakdown.textContent = `Each gift ships to its own address`;
       }
     }
     if (this.els.summarySubtotal) {
@@ -1746,87 +1537,16 @@ class GiftStudioApp {
       return;
     }
 
-    if (!this.apiBaseUrl) {
-      this.renderSummaryErrors(
-        'Gift service URL is not configured in Theme Editor settings yet. Set "Companion gifting service URL" to enable checkout.'
-      );
-      return;
-    }
-
     this.isSubmitting = true;
     this.els.checkoutBtn.disabled = true;
-    this.els.checkoutBtn.textContent = 'Saving your gift list…';
+    this.els.checkoutBtn.textContent = 'Preparing checkout…';
     this.renderSummaryErrors('');
 
     try {
-      const batchPayload = {
-        senderSignature: this.state.senderSignature.trim(),
-        recipients: this.state.recipients.map((r) => {
-          const entry = this.getVariantEntry(r.variantId);
-          const trimmedName = (r.name || '').trim();
-          const nameParts = trimmedName.split(/\s+/);
-          const firstName = nameParts[0] || '';
-          const lastName = nameParts.slice(1).join(' ');
-          const rawImage = entry.variant.image || entry.product.image || '';
-          const imageUrl = rawImage.startsWith('//') ? `https:${rawImage}` : rawImage;
-          const isDirect = r.mode === 'direct';
+      const batchId = makeClientId();
+      const sender = this.state.senderSignature.trim();
 
-          return {
-            clientId: r.clientId,
-            mode: isDirect ? 'DIRECT' : 'CLAIM_LINK',
-            name: trimmedName,
-            email: (r.email || '').trim(),
-            phone: (r.phone || '').trim(),
-            productId: String(entry.product.id),
-            productHandle: entry.product.handle,
-            productTitle: entry.product.title,
-            variantId: String(entry.variant.id),
-            variantTitle: entry.variant.title !== 'Default Title' ? entry.variant.title : null,
-            unitPriceCents: entry.variant.priceCents,
-            imageUrl: imageUrl || null,
-            allowVariantSwap: !isDirect ? Boolean(r.allowVariantSwap) : false,
-            deliveryMethod: !isDirect
-              ? r.deliveryMethod === 'email_auto'
-                ? 'EMAIL_AUTO'
-                : 'MANUAL_SHARE'
-              : null,
-            cardMessage: interpolateCardMessage(r.cardMessage || '', r.name || ''),
-            shippingAddress: isDirect
-              ? {
-                  firstName,
-                  lastName,
-                  address1: r.address.address1.trim(),
-                  address2: (r.address.address2 || '').trim(),
-                  city: r.address.city.trim(),
-                  province: r.address.province.trim(),
-                  zip: r.address.zip.trim(),
-                  country: r.address.country || 'US',
-                  phone: (r.phone || '').trim(),
-                }
-              : null,
-          };
-        }),
-      };
-
-      const batchRes = await fetch(`${this.apiBaseUrl}/api/gift-batches`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(batchPayload),
-      });
-
-      if (!batchRes.ok) {
-        const errJson = await batchRes.json().catch(() => ({}));
-        throw new Error(errJson.error || 'Unable to save your gift list. Please try again.');
-      }
-
-      const batchData = await batchRes.json();
-      const recipientIdByClient = new Map(
-        (batchData.recipients || []).map((r) => [r.clientId, r.recipientId])
-      );
-
-      this.els.checkoutBtn.textContent = 'Preparing Shopify checkout…';
-
-      // Remove only prior multi-gift batch lines by line `key` (preserve unrelated items)
+      // Remove only prior gift batch lines by line `key` (preserve unrelated items)
       const cartRes = await fetch('/cart.js', { headers: { Accept: 'application/json' } });
       if (cartRes.ok) {
         const currentCart = await cartRes.json();
@@ -1845,32 +1565,31 @@ class GiftStudioApp {
         }
       }
 
-      // Add one distinct cart line per recipient
-      const itemsToAdd = this.state.recipients.map((r, idx) => {
-        const serverRecipientId = recipientIdByClient.get(r.clientId) || r.clientId;
-        const displayName = r.name?.trim() || `Unassigned Gift Link #${idx + 1}`;
-        const deliveryDisplay =
-          r.mode === 'direct'
-            ? `Direct Ship — ${r.address.city.trim()}, ${r.address.province.trim()}`
-            : 'Walden Gift Link';
-        const hasCard = Boolean((r.cardMessage || '').trim());
+      // One cart line per recipient. Underscored properties are hidden from the shopper
+      // and read by the "Split gift orders" Shopify Flow workflow.
+      const itemsToAdd = this.state.recipients.map((r) => {
+        const a = r.address;
+        const name = r.name.trim();
+        const cityLine = `${a.city.trim()}, ${a.province.trim()} ${a.zip.trim()}`;
+        const street = [a.address1.trim(), (a.address2 || '').trim()].filter(Boolean).join(', ');
+        const card = interpolateCardMessage(r.cardMessage || '', name).trim();
 
-        return {
-          id: Number(r.variantId),
-          quantity: 1,
-          properties: {
-            'Gift For': displayName,
-            Delivery: deliveryDisplay,
-            'Gift Card': hasCard
-              ? 'Printed card included'
-              : r.mode === 'claim_link'
-                ? 'Personalize after checkout'
-                : 'Included',
-            _gift_batch_id: batchData.batchId,
-            _gift_recipient_id: serverRecipientId,
-            _gift_mode: r.mode,
-          },
+        const properties = {
+          'Ship To': `${name}, ${street}, ${cityLine}`,
+          'Card Note': card || '(blank card)',
+          From: sender,
+          _gift_batch_id: batchId,
+          _gift_name: name,
+          _gift_address1: a.address1.trim(),
+          _gift_address2: (a.address2 || '').trim(),
+          _gift_city: a.city.trim(),
+          _gift_province: a.province.trim(),
+          _gift_zip: a.zip.trim(),
+          _gift_country: a.country || 'US',
+          _gift_email: (r.email || '').trim(),
         };
+
+        return { id: Number(r.variantId), quantity: 1, properties };
       });
 
       const addRes = await fetch('/cart/add.js', {
@@ -1885,16 +1604,6 @@ class GiftStudioApp {
           errBody.description || 'Unable to add one of the selected gifts to your cart. Check availability and try again.'
         );
       }
-
-      await fetch('/cart/update.js', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          attributes: {
-            gift_batch_id: batchData.batchId,
-          },
-        }),
-      });
 
       const checkoutUrl = this.freeShippingCode
         ? `/checkout?discount=${encodeURIComponent(this.freeShippingCode)}`

@@ -62,7 +62,7 @@
         <span>{{ tier_3_qty }}+ gifts — {{ tier_3_pct }}% off</span>
       </div>
       <div class="gs-tier-item gs-tier-item--static">
-        <span>Free shipping on all gifts</span>
+        <span>Free shipping on orders over $100</span>
       </div>
     </div>
   </header>
@@ -109,7 +109,7 @@
           <div class="gs-catalog-grid" data-gs-catalog-grid role="list"></div>
         </section>
 
-        <!-- Step 2: Friends & Bulk Gift Links -->
+        <!-- Step 2: Recipients -->
         <section class="gs-section gs-section--divided" aria-labelledby="gs-friends-heading-{{ section.id }}" data-gs-step="friends">
           <div class="gs-section__bar">
             <h2 id="gs-friends-heading-{{ section.id }}" class="gs-section__title">Recipients</h2>
@@ -126,10 +126,6 @@
                   <button type="button" class="gs-dropdown__item" role="menuitem" data-gs-import-vcf-btn>
                     <span class="gs-dropdown__item-label">Apple Contacts (.vcf)</span>
                     <span class="gs-dropdown__item-hint">Export vCard from iPhone or Mac</span>
-                  </button>
-                  <button type="button" class="gs-dropdown__item" role="menuitem" data-gs-import-google-btn>
-                    <span class="gs-dropdown__item-label">Google Contacts</span>
-                    <span class="gs-dropdown__item-hint">Select friends directly from Google</span>
                   </button>
                   <button type="button" class="gs-dropdown__item" role="menuitem" data-gs-import-csv-btn>
                     <span class="gs-dropdown__item-label">Paste List or Upload CSV</span>
@@ -151,24 +147,23 @@
             </div>
           </div>
 
-          <!-- Quiet #F2F2F2 Gift-Links Strip (1 or bulk) -->
+          <!-- Quiet #F2F2F2 bulk-add strip -->
           <div class="gs-bulk-strip" data-gs-dropzone>
             <div class="gs-bulk-strip__copy">
               <p class="gs-bulk-strip__title">
                 <span class="gs-dot gs-dot--cobalt" aria-hidden="true"></span>
-                <span>Send a gift link — for 1 friend or 20+</span>
+                <span>Gifting a group? Add 5, 10 or 20+ friends at once</span>
               </p>
               <p class="gs-bulk-strip__desc">
-                Don't have their address? Add 1 gift link or buy 5–20+ to receive volume savings. Right after checkout, personalize each card, text or email the link, and your friend enters their own shipping address. You can also drop an Apple <code>.vcf</code> or <code>.csv</code> file here.
+                Every gift is boxed with its own card and shipped to each friend's address, all in one checkout. Larger lists unlock volume savings. Drop an Apple <code>.vcf</code> or <code>.csv</code> file with addresses here to fill them in.
               </p>
             </div>
             <div class="gs-bulk-strip__actions">
-              <button type="button" class="gs-option-btn" data-gs-reserve="1">+ 1 Gift Link</button>
               <button type="button" class="gs-option-btn" data-gs-reserve="5">+ 5</button>
               <button type="button" class="gs-option-btn" data-gs-reserve="10">+ 10</button>
               <button type="button" class="gs-option-btn" data-gs-reserve="20">+ 20</button>
               <div class="gs-bulk-custom">
-                <label for="gs-custom-reserve-{{ section.id }}" class="visually-hidden">Custom number of gift links</label>
+                <label for="gs-custom-reserve-{{ section.id }}" class="visually-hidden">Custom number of friends</label>
                 <input
                   id="gs-custom-reserve-{{ section.id }}"
                   type="number"
@@ -179,7 +174,7 @@
                   class="gs-input gs-input--compact"
                   data-gs-custom-reserve-input
                 >
-                <button type="button" class="gs-option-btn" data-gs-custom-reserve-btn>Add Links</button>
+                <button type="button" class="gs-option-btn" data-gs-custom-reserve-btn>Add Friends</button>
               </div>
             </div>
           </div>
@@ -196,7 +191,7 @@
             <h2 id="gs-cards-heading-{{ section.id }}" class="gs-section__title">Printed Cards</h2>
           </div>
           <p class="gs-section__desc">
-            Every box includes a heavyweight Walden note card. Write one note for everyone, customize individual cards, or personalize gift links right after checkout.
+            Every box includes a heavyweight Walden note card. Write one note for everyone or customize individual cards.
           </p>
 
           <div class="gs-card-controls">
@@ -307,7 +302,7 @@
               <span>Add {{ tier_1_qty }} gifts to receive {{ tier_1_pct }}% off</span>
             </div>
             <div class="gs-info-strip">
-              <span>Individually boxed · Printed card · Free shipping</span>
+              <span>Individually boxed · Printed card · Each ships to its own address</span>
             </div>
             <div class="gs-info-strip">
               <span>Single checkout via Shop Pay, Apple Pay, or card</span>
@@ -357,44 +352,10 @@
     </div>
   </dialog>
 
-  <!-- Google Contacts Picker Dialog -->
-  <dialog class="gs-dialog" data-gs-google-dialog aria-labelledby="gs-google-dialog-title-{{ section.id }}">
-    <div class="gs-dialog__inner">
-      <header class="gs-dialog__head">
-        <h2 id="gs-google-dialog-title-{{ section.id }}" class="gs-dialog__title">Select Google Contacts</h2>
-        <button type="button" class="gs-icon-btn" data-gs-dialog-close aria-label="Close dialog">×</button>
-      </header>
-
-      <div class="gs-dialog__body">
-        <p class="gs-dialog__hint">
-          Only the friends you select below are added to your gift list. Unselected contacts are never saved.
-        </p>
-
-        <div class="gs-field">
-          <label for="gs-google-search-{{ section.id }}" class="gs-label">Search contacts</label>
-          <input
-            id="gs-google-search-{{ section.id }}"
-            type="search"
-            class="gs-input"
-            placeholder="Filter by name, email, or city"
-            data-gs-google-search
-          >
-        </div>
-
-        <div class="gs-google-list" data-gs-google-list></div>
-      </div>
-
-      <footer class="gs-dialog__foot">
-        <button type="button" class="gs-option-btn" data-gs-dialog-close>Cancel</button>
-        <button type="button" class="gs-primary-btn gs-primary-btn--inline" data-gs-google-confirm disabled>Add Selected Friends</button>
-      </footer>
-    </div>
-  </dialog>
 
   <!-- Serialized Curated Catalog & Config -->
   <script type="application/json" data-gift-studio-config>
     {
-      "apiBaseUrl": {{ section.settings.api_base_url | default: 'https://gifts.walden.us' | json }},
       "logoUrl": {% if settings.logo != blank %}{{ settings.logo | image_url: width: 240 | json }}{% else %}""{% endif %},
       "freeShippingCode": {{ section.settings.free_shipping_discount_code | default: '' | json }},
       "hideSoldOutVariants": {{ section.settings.hide_sold_out_variants | default: true | json }},
@@ -467,13 +428,6 @@
       "id": "hide_sold_out_variants",
       "label": "Hide sold-out options when other options are in stock",
       "default": true
-    },
-    {
-      "type": "text",
-      "id": "api_base_url",
-      "label": "Companion gifting service URL",
-      "default": "https://gifts.walden.us",
-      "info": "Origin of the walden-gifts companion service (e.g. https://gifts.walden.us)."
     },
     {
       "type": "text",

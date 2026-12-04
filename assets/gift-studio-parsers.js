@@ -502,7 +502,7 @@ export function validateBatchForCheckout(state) {
     errors.push({
       field: 'recipients',
       recipientId: null,
-      message: 'Add at least one friend or gift link before checkout.',
+      message: 'Add at least one friend before checkout.',
     });
     return errors;
   }
@@ -539,7 +539,7 @@ export function validateBatchForCheckout(state) {
         errors.push({
           field: `${r.clientId}.address1`,
           recipientId: r.clientId,
-          message: `Enter a street address for ${label}, or switch them to Send Gift Link.`,
+          message: `Enter a street address for ${label}.`,
         });
       }
       if (!r.address?.city?.trim()) {
