@@ -35,13 +35,21 @@
     endif
   endif
 
-   # --- Pre-order (product metafields) ---
+   # --- Pre-order (variant metafields, falling back to product metafields) ---
   # Treat true/'true' as truthy for robustness
   assign is_preorder = false
-  if product.metafields.custom.pre_order
-    if product.metafields.custom.pre_order == true or product.metafields.custom.pre_order == 'true'
-      assign is_preorder = true
-    endif
+  if variant.metafields.custom.pre_order == true or variant.metafields.custom.pre_order == 'true'
+    assign is_preorder = true
+  elsif product.metafields.custom.pre_order == true or product.metafields.custom.pre_order == 'true'
+    assign is_preorder = true
+  endif
+
+  assign preorder_message = variant.metafields.custom.product_variant_availability.value
+  if preorder_message == blank
+    assign preorder_message = product.metafields.custom.product_availability.value
+  endif
+  if preorder_message == blank
+    assign preorder_message = 'Pre-order'
   endif
 
   # If preorder, swap the button label
@@ -53,8 +61,8 @@
   # Priority: pre-order > backorder > in-stock > sold out
   assign stock_chip_text = ''
   assign stock_chip_dot = 'green'
-  if is_preorder and product.metafields.custom.product_availability != blank
-    assign stock_chip_text = product.metafields.custom.product_availability
+  if is_preorder
+    assign stock_chip_text = preorder_message
     assign stock_chip_dot = 'orange'
   elsif inventory_managed and inventory_quantity <= 0 and inventory_policy == 'continue' and is_preorder == false
     assign stock_chip_text = 'Backordered. Shipping may be delayed.'
