@@ -151,6 +151,7 @@
         "ai_gen_block_cf1af6b_czk6Ap": {
           "type": "ai_gen_block_cf1af6b",
           "name": "Black Friday Banner",
+          "disabled": true,
           "settings": {
             "background_image": "",
             "placeholder_color": "#f4f4f4",
